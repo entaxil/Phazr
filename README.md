@@ -1,4 +1,4 @@
-# Phazr
+# Phazr - One in All, Premium Music Streamer / Player
 
 A clean, premium music player for Android. Search, tap, listen.
 
