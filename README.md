@@ -37,14 +37,6 @@ Phazr tells you when a new version is ready.
 
 In Phazr, go to **Settings → Backup → Problem report** and send it to me. It contains no passwords or sign-ins.
 
-## Build it yourself
-
-You need JDK 21 and the Android SDK (platform 37.2, build-tools 37.0.0):
-
-    ./gradlew :android:assemblePhoneRelease
-
-The audio tool has to be in `android/src/main/jniLibs/arm64-v8a/libffmpeg.so`; `packaging/sound.sh` builds it. The signing key is not part of the source. Put your own `keystore/keystore.properties` in place to sign a build. A build with another key can't install over the original Phazr.
-
 ## License
 
 Based on [1-wave](https://github.com/xskysharma/1-wave). Modified by Entax, 2026. Phazr is free software under the [GPL-3.0](LICENSE), without any warranty. Notices for the components are in [licences/LICENCES.txt](licences/LICENCES.txt).
