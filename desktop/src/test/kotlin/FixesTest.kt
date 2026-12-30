@@ -45,7 +45,7 @@ class FixesTest {
         l.mergeLikes(listOf(song("ccccccccccc"), song("aaaaaaaaaaa")), true); assertEquals("ccccccccccc", l.data.value.liked.first().id); assertEquals(1, l.data.value.liked.count { it.id == "aaaaaaaaaaa" }); assertEquals("merged, not sent back", 1, a.unsent); s.cancel() }
 
     @Test fun theSecondCopyIsWritten() = runBlocking(Dispatchers.Main) { var works = true; val got = ArrayList<String>(); val a = Phazr(object : Platform by Shots.Fake(Form.Phone, dir("copy")) { override suspend fun keepBackup(name: String, text: String) = true; override suspend fun writeCopy(place: String, text: String): Boolean { if (works) got += "$place $text"; return works } })
-        a.library.like(song("aaaaaaaaaaa")); a.backups.copyTo("content://x"); delay(800); assertTrue(got.size >= 1 && got[0].startsWith("content://x") && "aaaaaaaaaaa" in got[0]); assertFalse("the place is not part of a backup", "content://x" in got[0].substringAfter(' ')); assertFalse(a.backups.trouble)
+        a.library.like(song("aaaaaaaaaaa")); a.backups.copyTo("content://x"); delay(800); assertTrue(got.size >= 1 && got[0].startsWith("content://x") && "aaaaaaaaaaa" in got[0]); assertTrue("the place comes back with a restore", "content://x" in got[0].substringAfter(' ')); assertFalse(a.backups.trouble)
         works = false; a.library.like(song("bbbbbbbbbbb")); a.backups.now(); assertTrue(a.backups.trouble); a.scope.cancel() }
 
     /** A later version, or a broken word, never makes an older one look new. */

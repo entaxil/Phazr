@@ -58,7 +58,7 @@ class Streams(private val library: Library, private val cache: SongCache, privat
         when (t.source) {
             Source.File -> return Stream(t.id, t.quality ?: "File")
             Source.Radio -> return Stream(t.id, t.quality ?: "Radio", hls = ".m3u8" in t.id)
-            Source.Archive -> return cache.finished(t.id)?.let { Stream(it.path, t.quality.orEmpty()) } ?: Stream(t.id, t.quality.orEmpty())
+            Source.Archive, Source.Feed -> return cache.finished(t.id)?.let { Stream(it.path, t.quality.orEmpty()) } ?: Stream(t.id, t.quality.orEmpty())
             Source.Server -> return Stream((server() ?: throw java.io.IOException("Your music server isn't set up")).stream(t.id), t.quality.orEmpty())
             Source.YouTube -> Unit
         }

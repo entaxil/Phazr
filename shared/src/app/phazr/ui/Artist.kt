@@ -30,7 +30,7 @@ fun Nav.artist(a: Ref) = go(Page.ArtistPage(a.id.orEmpty(), a.name))
         who.forEach { a -> Plate(a.name, style, Modifier.weight(1f, false)) { app.nav.artist(a) } }
         t.album?.takeIf { !it.id.isNullOrBlank() && it.name.isNotBlank() }?.let { a ->
             Plate(a.name, style, Modifier.weight(1f, false), label = "Open album ${a.name}") {
-                val kind = if (t.source == Source.Archive) Kind.Concert else Kind.Album
+                val kind = if (t.source == Source.Archive) Kind.Concert else if (t.source == Source.Feed) Kind.Podcast else Kind.Album
                 val id = if (t.source == Source.Server) "server:${a.id}" else a.id.orEmpty()
                 app.nav.go(Page.Opened(Card(kind, id, a.name, art = t.art)))
             }

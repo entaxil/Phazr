@@ -40,7 +40,7 @@ data class Settings(
     val autoSync: Boolean = true, val likeSync: Boolean = false, val syncedAt: Long = 0, /** A second copy of the backup, in a file of the user's choice. */ val backupCopy: String = "",
     val autoBackup: Boolean = true, val backupAt: Long = 0, /** How many songs of the queue are fetched whole while this one plays. */ val bufferAhead: Int = 10, /** Which of the app's own measures these settings have been given already. */ val tuned: Int = 0,
     /** Home: the order of its parts, and those that are left out. Library: how it is sorted, whether it stands in tiles, and what stays on top. */
-    val homeOrder: List<String> = emptyList(), val homeHidden: Set<String> = setOf("artists", "chart", "because"), val librarySort: Int = 0, val libraryGrid: Boolean = false, val pinned: Set<String> = emptySet(),
+    val homeOrder: List<String> = emptyList(), val homeHidden: Set<String> = setOf("artists", "chart", "because"), /** The categories at the top of Home that are left out, such as Podcasts or Relax. */ val chipsHidden: Set<String> = emptySet(), val librarySort: Int = 0, val libraryGrid: Boolean = false, val pinned: Set<String> = emptySet(),
     /** SoundCloud may help out where YouTube fails. */ val cloud: Boolean = true,
     /** Lists that are kept on the device ("liked" or a playlist), the mix of what is played most, what the user took off by hand, and what the mix brought. */
     val keepOffline: Set<String> = emptySet(), val smartDownloads: Boolean = false, val offlineSkip: Set<String> = emptySet(), val smartIds: Set<String> = emptySet(), /** Songs can be pushed aside: to play next, or to like. */ val swipe: Boolean = true,
@@ -202,20 +202,34 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     }
 
     // ---- backup
-    @Serializable private data class Backup(val app: String = "Phazr", val made: Long = 0, val library: LibraryData, val plays: List<Play> = emptyList())
-    fun export(): String = json.encodeToString(Backup("Phazr", System.currentTimeMillis(), data.value.copy(settings = data.value.settings.copy(backupCopy = "", likeSync = false, smartIds = emptySet()), downloads = emptyMap(), waiting = emptyList(), queue = emptyList()), history.value))
-    /** Adds what the backup has and this device lacks; nothing here is taken away. */
-    fun import(text: String): Int {
-        val b = json.decodeFromString<Backup>(text); val o = b.library
-        val before = data.value.let { it.liked.size + it.playlists.size + it.saved.size }
-        change { d -> d.copy(
-            liked = (d.liked + o.liked).distinctBy { it.id }, saved = (d.saved + o.saved).distinctBy { it.id }, stations = (d.stations + o.stations).distinctBy { it.id }, recent = (d.recent + o.recent).distinctBy { it.id }.take(200),
-            playlists = d.playlists.map { p -> o.playlists.firstOrNull { it.id == p.id }?.let { q -> p.copy(tracks = (p.tracks + q.tracks).distinctBy { it.id }) } ?: p } + o.playlists.filter { q -> d.playlists.none { it.id == q.id } },
-            curves = (d.curves + o.curves).distinctBy { it.name }, sounds = (d.sounds + o.sounds).distinctBy { it.name }, moments = (d.moments + o.moments).distinctBy { it.track.id to it.at }, feel = o.feel + d.feel, sound = o.sound, settings = o.settings.copy(autoBackup = d.settings.autoBackup, backupAt = d.settings.backupAt, backupCopy = d.settings.backupCopy, likeSync = d.settings.likeSync, syncedAt = d.settings.syncedAt, themes = (d.settings.themes + o.settings.themes).distinctBy { it.id }, lookForUpdates = d.settings.lookForUpdates, updateLoad = d.settings.updateLoad, musicFolders = d.settings.musicFolders, downloadPlace = d.settings.downloadPlace, volume = d.settings.volume, homeSound = d.settings.homeSound, dns = d.settings.dns), hidden = d.hidden + o.hidden) }
-        // Importing a backup never opts this device into a third-party resolver.
+    /** [form] 2 holds everything; the ones before left out the queue, the sync of likes, the loudness of songs and [extras]. */
+    @Serializable private data class Backup(val app: String = "Phazr", val made: Long = 0, val library: LibraryData, val plays: List<Play> = emptyList(), val levels: Map<String, Double> = emptyMap(), val extras: Map<String, String> = emptyMap(), val form: Int = 0)
+    /** All that is the user's but the songs' files and what signs them in: a backup is a plain file that may lie in a cloud. [extras] is what the app keeps elsewhere. */
+    fun export(extras: Map<String, String> = emptyMap()): String = json.encodeToString(Backup("Phazr", System.currentTimeMillis(), data.value.copy(waiting = emptyList(), queuePosition = spot), history.value, levels.toMap(), extras, 2))
+    /** What a backup gave: how much was added, what is kept elsewhere, and whether a folder it names can't be reached from here. */
+    class Restored(val added: Int, val extras: Map<String, String>, val lostFolder: Boolean, val queue: Boolean)
+    /** Everything comes back as it was in the backup. Music that is only here stays; folders and files count only when [reaches] finds them. */
+    fun import(text: String, reaches: (String) -> Boolean = { File(it).exists() }): Restored {
+        val b = json.decodeFromString<Backup>(text); val o = b.library; val x = o.settings; val before = data.value.let { it.liked.size + it.playlists.size + it.saved.size }
+        val files = o.downloads.filterValues { reaches(it.file) }; val folders = x.musicFolders.filter(reaches); val place = x.downloadPlace.isEmpty() || x.downloadPlace.startsWith("vol:") || reaches(x.downloadPlace); val copy = x.backupCopy.isNotEmpty() && reaches(x.backupCopy)
+        val queue = data.value.queue.isEmpty() && o.queue.isNotEmpty(); if (queue) spot = o.queuePosition
+        change { d -> val s = d.settings
+            d.copy(
+                liked = (d.liked + o.liked).distinctBy { it.id }, saved = (d.saved + o.saved).distinctBy { it.id }, stations = (d.stations + o.stations).distinctBy { it.id }, recent = (d.recent + o.recent).distinctBy { it.id }.take(200),
+                playlists = o.playlists.map { q -> val p = d.playlists.firstOrNull { it.id == q.id } ?: return@map q; val l = (q.tracks + p.tracks).distinctBy { it.id }; val now = l.mapTo(HashSet()) { it.id }; q.copy(tracks = l, dropped = (p.dropped + q.dropped).filterTo(LinkedHashSet()) { it !in now }) }.let { l -> d.playlists.filter { p -> l.none { it.id == p.id } } + l },
+                curves = (o.curves + d.curves).distinctBy { it.name }, sounds = (o.sounds + d.sounds).distinctBy { it.name }, moments = (d.moments + o.moments).distinctBy { it.track.id to it.at }, feel = d.feel + o.feel, hidden = d.hidden + o.hidden,
+                searches = (d.searches + o.searches).distinctBy { it.lowercase() }.take(20), details = d.details + o.details, passed = (d.passed + o.passed).distinct().sortedBy { it.t }.takeLast(800), downloads = files + d.downloads, rounds = d.rounds + o.rounds, masterRestore = o.masterRestore,
+                queuedSongs = d.queuedSongs.ifEmpty { o.queuedSongs },
+                // A backup made in the car holds the car's sound; the user's own stands beside it.
+                sound = x.homeSound ?: o.sound,
+                settings = x.copy(homeSound = null, themes = (x.themes + s.themes).distinctBy { it.id }, welcomed = s.welcomed || x.welcomed, likeSync = if (b.form < 2) s.likeSync else x.likeSync,
+                    musicFolders = (folders + s.musicFolders).distinct(), downloadPlace = if (place) x.downloadPlace else s.downloadPlace, backupCopy = if (copy) x.backupCopy else s.backupCopy,
+                    smartIds = s.smartIds + x.smartIds.filter { it in files }, backupAt = s.backupAt, syncedAt = s.syncedAt)
+            ).let { if (queue) it.copy(queue = o.queue, queueIndex = o.queueIndex, queueFrom = o.queueFrom, repeat = o.repeat, queueOnce = o.queueOnce, queueShuffled = o.queueShuffled, queueLoops = o.queueLoops) else it } }
+        b.levels.forEach { (k, v) -> levels.putIfAbsent(k, v) }
         Net.configureDns(_data.value.settings)
         val have = history.value.mapTo(HashSet()) { it.t }; val add = b.plays.filter { it.t !in have }
         if (add.isNotEmpty()) { _history.value = (history.value + add).sortedBy { it.t }; scope.launch(Dispatchers.IO) { synchronized(plays) { plays.writeText(history.value.joinToString("\n", postfix = "\n") { json.encodeToString(it) }) } } }
-        return data.value.let { it.liked.size + it.playlists.size + it.saved.size } - before
+        return Restored(data.value.let { it.liked.size + it.playlists.size + it.saved.size } - before, b.extras, !place || folders.size < x.musicFolders.size, queue)
     }
 }

@@ -2,6 +2,17 @@
 
 What is new in each version of Phazr, the newest first. The app reads this file: when it offers an update, it shows everything from the version you have up to the new one.
 
+## 1.9.4 (2026-12-30)
+
+### New
+- Hold a category at the top of Home, such as Relax or Podcasts, to hide it or bring others back. Also in Settings under Edit Home
+- Add any podcast by its RSS link, or by its link from Apple Podcasts: Library, then the plus sign
+
+### Fixed
+- Podcasts now show their episodes. Before, they said "Nothing in here yet"
+- Restoring a backup now brings back everything: all settings, likes, playlists, listening history, recent searches and what you were playing. Some of these were left out before
+- The automatic backup is now also renewed when you change a setting, not only when your library changes
+
 ## 1.9.2 (2026-12-30)
 
 ### New

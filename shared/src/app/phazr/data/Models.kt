@@ -75,7 +75,7 @@ private val highDepth = Regex("""(?i)\b(?:24|32)[ -]bit\b""")
 @Serializable data class Ref(val name: String, val id: String? = null)
 
 /** Where a song's sound comes from. */
-@Serializable enum class Source { YouTube, File, Archive, Radio, Server }
+@Serializable enum class Source { YouTube, File, Archive, Radio, Server, /** An episode from a podcast's own feed. */ Feed }
 
 @Serializable
 data class Track(

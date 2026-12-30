@@ -10,7 +10,7 @@ object Smart {
     private const val DAY = 86_400_000L
     /** Songs as the library knows them best; what is only in the history is put together from there. */
     private fun known(d: LibraryData): Map<String, Track> = HashMap<String, Track>().apply { d.playlists.forEach { p -> p.tracks.forEach { put(it.id, it) } }; d.recent.forEach { put(it.id, it) }; d.downloads.values.forEach { put(it.track.id, it.track) }; d.liked.forEach { put(it.id, it) } }
-    private fun song(p: Play) = Track(p.i, p.n, if (p.a.isEmpty()) emptyList() else listOf(Ref(p.a, p.ai)), art = p.p, seconds = p.l, source = if (p.i.length == 11) Source.YouTube else if ("archive.org" in p.i) Source.Archive else Source.File)
+    private fun song(p: Play) = Track(p.i, p.n, if (p.a.isEmpty()) emptyList() else listOf(Ref(p.a, p.ai)), art = p.p, seconds = p.l, source = if (p.i.length == 11) Source.YouTube else if ("archive.org" in p.i) Source.Archive else if (p.i.startsWith("http")) Source.Feed else Source.File)
     fun list(id: String, d: LibraryData, history: List<Play>, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault(), most: Int = 50): List<Track> {
         if (id == "fresh") return d.liked.take(most)
         val known = known(d); fun out(l: List<List<Play>>) = l.take(most).map { known[it[0].i] ?: song(it.last()) }.filter { it.id !in d.hidden }

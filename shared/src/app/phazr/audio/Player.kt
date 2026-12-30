@@ -106,10 +106,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         engine.listener = this
         engine.sound(library.data.value.sound); engine.volume(library.data.value.settings.volume)
         scope.launch { library.data.map { it.sound }.distinctUntilChanged().drop(1).collect { old -> engine.sound(old) } }
-        library.data.value.let { d -> if (d.queue.isNotEmpty()) { _queue.value = QueueState(d.queue, d.queueIndex.coerceIn(d.queue.indices), d.queueFrom, shuffled = d.queueShuffled, repeat = d.repeat, once = d.queueOnce); order = d.queue
-            // A list in random order is known by its name: the part of it that was not kept with the queue comes from there.
-            if (d.queueShuffled && !d.queueOnce) { loop = d.queueLoops; (if (d.queueFrom == LIKED) d.liked else d.playlists.firstOrNull { it.name == d.queueFrom }?.tracks)?.takeIf { l -> loop && l.any { it.id == _queue.value.current?.id } }?.let { order = it } }
-            if (loop) _queue.value.current?.let { had += it.id } else d.queue.take(d.queueIndex + 1).mapTo(had) { it.id }; d.queue.take(d.queueIndex + 1).mapTo(lately) { it.id }; resting = d.queuePosition; rest = true } }
+        takeUp()
         // Counts what is really heard, and looks ahead.
         scope.launch { var n = 0; while (isActive) { delay(1000)
             // A short underrun may end between engine notifications. Reconcile the
@@ -227,6 +224,15 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     fun jump(i: Int, byHand: Boolean = true) { val was = _queue.value; if (i !in was.tracks.indices) return; leave()
         // Chosen from further down the mix, a song comes forward: those before it still have their turn.
         if (was.shuffled && byHand && i > was.index + 1) _queue.value = was.copy(tracks = was.tracks.toMutableList().apply { add(was.index + 1, removeAt(i)) }, index = was.index + 1) else _queue.update { it.copy(index = i) }; retried = null; retryPoint = 0; begun = 0L; start(0) }
+    /** Stands ready where the kept queue stopped. */
+    private fun takeUp() {
+        library.data.value.let { d -> if (d.queue.isNotEmpty()) { _queue.value = QueueState(d.queue, d.queueIndex.coerceIn(d.queue.indices), d.queueFrom, shuffled = d.queueShuffled, repeat = d.repeat, once = d.queueOnce); order = d.queue
+            // A list in random order is known by its name: the part of it that was not kept with the queue comes from there.
+            if (d.queueShuffled && !d.queueOnce) { loop = d.queueLoops; (if (d.queueFrom == LIKED) d.liked else d.playlists.firstOrNull { it.name == d.queueFrom }?.tracks)?.takeIf { l -> loop && l.any { it.id == _queue.value.current?.id } }?.let { order = it } }
+            if (loop) _queue.value.current?.let { had += it.id } else d.queue.take(d.queueIndex + 1).mapTo(had) { it.id }; d.queue.take(d.queueIndex + 1).mapTo(lately) { it.id }; resting = d.queuePosition; rest = true } }
+    }
+    /** A backup came back: its volume counts, and its queue when there was none. */
+    fun restored(queue: Boolean) { engine.volume(library.data.value.settings.volume); if (queue && _queue.value.current == null) takeUp() }
     fun volume(v: Float) { engine.volume(v); library.settings { it.copy(volume = v) } }
     fun stop() { generation++; leave(); pause(); coming = null; engine.load(null, 0, false); _queue.value = QueueState(repeat = _queue.value.repeat); _state.value = PlayState(); rest = false; remember() }
 

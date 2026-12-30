@@ -1,5 +1,6 @@
 package app.phazr
 
+import app.phazr.ui.CarOptions
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -71,6 +72,8 @@ interface Platform {
     suspend fun keepBackup(name: String, text: String): Boolean = false
     /** A file of the user's choice, in a cloud as well, that every backup is also written to. */
     val copiesBackup: Boolean get() = false; fun pickBackupCopy(done: (String) -> Unit) {}; suspend fun writeCopy(place: String, text: String): Boolean = false
+    /** Whether a file or folder that was once chosen can still be read from here. */
+    fun reaches(place: String): Boolean = File(place).exists()
     fun secret(key: String): String?
     fun secret(key: String, value: String?)
     /** Installs or opens a new version that has been fetched and checked. */
@@ -196,8 +199,8 @@ class Buffer(private val app: Phazr) {
 
 /** Keeps a copy of likes, playlists and settings by itself: shortly after a change, and at once when the app is left. One file a day, so that a mistake can be undone. */
 class Backups(private val app: Phazr) {
-    private data class Mine(val liked: List<Track>, val playlists: List<Playlist>, val saved: List<Card>, val stations: List<Track>, val themes: List<CustomTheme>)
-    private fun mine(d: LibraryData) = Mine(d.liked, d.playlists, d.saved, d.stations, d.settings.themes)
+    private data class Mine(val liked: List<Track>, val playlists: List<Playlist>, val saved: List<Card>, val stations: List<Track>, val themes: List<CustomTheme>, val moments: List<Moment>, val sound: SoundSettings, val settings: Settings)
+    private fun mine(d: LibraryData) = Mine(d.liked, d.playlists, d.saved, d.stations, d.settings.themes, d.moments, d.sound, d.settings.copy(backupAt = 0, syncedAt = 0, volume = 1f, smartIds = emptySet(), homeSound = null))
     @Volatile private var kept: Mine? = null
     private val one = kotlinx.coroutines.sync.Mutex()
     /** The second copy could not be written the last time. */ var trouble by mutableStateOf(false); private set
@@ -207,14 +210,23 @@ class Backups(private val app: Phazr) {
         app.library.data.map { it.settings.autoBackup to mine(it) }.distinctUntilChanged().collectLatest { (on, _) -> if (on) { delay(20_000); now() } } } }
     /** Nothing is written when nothing changed, and an empty library never takes the place of a full one. */
     suspend fun now() { one.withLock { val d = app.library.data.value; val m = mine(d); if (!d.settings.autoBackup || m == kept || m.liked.isEmpty() && m.playlists.isEmpty() && m.saved.isEmpty() && m.stations.isEmpty() && m.themes.isEmpty()) return
-        val ok = withContext(Dispatchers.IO) { runCatching { app.platform.keepBackup("$NAME ${java.time.LocalDate.now()}.json", app.library.export()) }.getOrDefault(false) }
-        val copy = d.settings.backupCopy; if (copy.isNotEmpty()) trouble = !withContext(Dispatchers.IO) { runCatching { app.platform.writeCopy(copy, app.library.export()) }.getOrDefault(false) }
+        val ok = withContext(Dispatchers.IO) { runCatching { app.platform.keepBackup("$NAME ${java.time.LocalDate.now()}.json", text()) }.getOrDefault(false) }
+        val copy = d.settings.backupCopy; if (copy.isNotEmpty()) trouble = !withContext(Dispatchers.IO) { runCatching { app.platform.writeCopy(copy, text()) }.getOrDefault(false) }
         if (ok) { kept = m; app.library.settings { it.copy(backupAt = System.currentTimeMillis()) } } } }
-    companion object { const val NAME = "Phazr backup"; const val KEEP = 7 }
+    /** All that a backup holds, with what is not kept in the library. */
+    fun text(): String = app.library.export(buildMap { app.accounts.clientId.let { if (it.isNotEmpty()) put(CLIENT, it) }; (app.platform as? CarOptions)?.let { put(CAR, it.bluetoothCar.toString()) } })
+    /** Brings everything back, and lets it be heard and seen at once. */
+    fun restore(text: String) { app.scope.launch {
+        val r = try { withContext(Dispatchers.IO) { app.library.import(text) { app.platform.reaches(it) } } } catch (e: CancellationException) { throw e } catch (_: Exception) { app.say("This isn't a Phazr backup"); return@launch }
+        r.extras[CLIENT]?.let(app.accounts::client); (app.platform as? CarOptions)?.let { c -> r.extras[CAR]?.toBooleanStrictOrNull()?.let { if (it != c.bluetoothCar) c.useBluetoothCar(it) } }
+        app.player.restored(r.queue); app.readOwn()
+        app.say(if (r.lostFolder) "Everything is back. Choose your music folders again in Settings" else "Everything is back: ${r.added} added, and all your settings") } }
+    companion object { private const val CLIENT = "spotify"; private const val CAR = "car"; const val NAME = "Phazr backup"; const val KEEP = 7 }
 }
 
 /** The words of a song. Some come without their length; the player knows it as soon as they sound, and only then can the right version be told from others. */
 suspend fun Phazr.words(t: Track): Lyrics? {
+    if (t.source == Source.Feed) return null
     if (t.source == Source.Server) {
         val local = try { withContext(Dispatchers.IO) { server()?.lyrics(t) } }
             catch (e: CancellationException) { throw e } catch (_: Exception) { null }

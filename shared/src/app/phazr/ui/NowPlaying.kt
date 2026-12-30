@@ -159,7 +159,7 @@ private val fromFilm = Regex("""(?i)\s*(?:[\[(]\s*|[-–—]\s+)from\s+(?:(?:the
 private val soundtrack = Regex("""(?i)\s*[-–—:(\[]\s*(?:original\s+)?(?:(?:motion\s+picture|film|movie)\s+)?(?:soundtrack|ost)\s*[\])]?\s*(?:[-–—]\s*(?:ep|single))?\s*$""")
 
 internal fun playerCredits(t: Track): Pair<String, String?> {
-    if (t.live || t.source == Source.Archive) return t.title to null
+    if (t.live || t.source == Source.Archive || t.source == Source.Feed) return t.title to null
     val album = t.album?.name.orEmpty().trim()
     val match = fromFilm.find(t.title)
     val movie = (match ?: fromFilm.find(album))?.groupValues?.get(1)?.trim()
@@ -233,7 +233,7 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
         fun collection(movie: Boolean) {
             val id = album?.id
             if (album != null && !id.isNullOrBlank() && (!movie || album.name.replace(soundtrack, "").trim().equals(film, true))) {
-                val kind = if (x.source == Source.Archive) Kind.Concert else Kind.Album
+                val kind = if (x.source == Source.Archive) Kind.Concert else if (x.source == Source.Feed) Kind.Podcast else Kind.Album
                 nav.go(Page.Opened(Card(kind, if (x.source == Source.Server) "server:$id" else id, album.name, art = x.art)))
             } else if (movie && film != null) {
                 if (finding) return

@@ -33,6 +33,8 @@ class Accounts(
     init { scope.launch(Dispatchers.IO) { val s = buildSet { if (secret(REFRESH) != null) add(MusicAccount.Spotify); if (secret(COOKIE) != null) add(MusicAccount.YouTube) }; _state.update { it.copy(signed = it.signed + s) } } }
 
     val clientId: String get() = secret(CLIENT).orEmpty()
+    /** The client ID from a backup; one that is here already stays, for the sign-in belongs to it. */
+    fun client(id: String) { if (clientId.isEmpty() && id.matches(Regex("[0-9a-fA-F]{32}"))) keep(CLIENT, id) }
 
     // ---- Spotify: its own page in the browser, with PKCE. Phazr never sees the password.
     fun spotify(client: String) {

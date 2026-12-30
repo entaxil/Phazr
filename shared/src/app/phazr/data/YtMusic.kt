@@ -336,16 +336,25 @@ object YtMusic {
         )
     }
 
-    suspend fun collection(card: Card): Collection {
-        val d = browse(card.id, card.params.takeIf { card.kind != Kind.Album })
+    /** One episode of a podcast: YouTube Music gives these a row of their own. */
+    private fun episode(e: JsonElement): Track? { val r = e["musicMultiRowListItemRenderer"] ?: return null
+        val id = r["onTap"].at("watchEndpoint", "videoId").str ?: r.first("browseId").str?.removePrefix("MPED")?.takeIf { it.length == 11 } ?: return null
+        return Track(id, r["title"].text ?: return null, r["secondTitle"].text?.let { listOf(Ref(it)) }.orEmpty(), art = art(r["thumbnail"]), seconds = spoken(r["playbackProgress"].first("durationText").text), explicit = "MUSIC_EXPLICIT_BADGE" in r["badges"].toString()) }
+    /** "1 hr 5 min", "36 min" or "1:05:00", in seconds. */
+    internal fun spoken(t: String?): Int { if (t == null) return 0; Regex("(\\d+:)?\\d{1,2}:\\d{2}").find(t)?.let { return seconds(it.value) }
+        return Regex("(\\d+)\\s*(\\p{L}+)").findAll(t).sumOf { val n = it.groupValues[1].toIntOrNull() ?: 0; val u = it.groupValues[2].lowercase(); when { u.startsWith("h") || u.startsWith("st") || u.startsWith("u") || u.startsWith("ч") || u.startsWith("時") || u.startsWith("시") || u.startsWith("小") -> n * 3600; u.startsWith("s") || u.startsWith("с") || u.startsWith("秒") -> n; else -> n * 60 } } }
+    private fun tracks(list: JsonElement?): List<Track> = list.list.mapNotNull { episode(it) ?: (entry(it) as? Song)?.track }.distinctBy { it.id }
+
+    suspend fun collection(card: Card): Collection = collection(card, browse(card.id, card.params.takeIf { card.kind != Kind.Album }))
+    internal fun collection(card: Card, d: JsonElement): Collection {
         val h = d.first("musicResponsiveHeaderRenderer") ?: d.first("musicDetailHeaderRenderer")
         val shelf = d.first("musicPlaylistShelfRenderer") ?: d.first("musicShelfRenderer")
         val title = h["title"].text ?: card.title
         val art = art(h["thumbnail"]) ?: card.art
         val by = h["straplineTextOne"].runs.firstOrNull()?.let { Ref(it["text"].str.orEmpty(), it.at("navigationEndpoint", "browseEndpoint", "browseId").str) }
         val album = if (card.kind == Kind.Album) Ref(title, card.id) else null
-        val tracks = entries(shelf["contents"]).filterIsInstance<Song>().map { it.track }
-            .map { t -> if (album == null) t else t.copy(album = album, art = t.art ?: art, artists = t.artists.filter { it.id != null }.ifEmpty { listOfNotNull(by) }) }
+        val tracks = tracks(shelf["contents"])
+            .map { t -> if (card.kind == Kind.Podcast) t.copy(art = t.art ?: art, artists = t.artists.ifEmpty { listOf(Ref(title)) }) else if (album == null) t else t.copy(album = album, art = t.art ?: art, artists = t.artists.filter { it.id != null }.ifEmpty { listOfNotNull(by) }) }
         return Collection(
             card.copy(title = title, art = art, subtitle = h["subtitle"].text ?: card.subtitle), tracks,
             h.first("musicDescriptionShelfRenderer")["description"].text, h["secondSubtitle"].text.orEmpty(), token(shelf),
@@ -355,9 +364,9 @@ object YtMusic {
     suspend fun collectionMore(token: String): Pair<List<Track>, String?> {
         val d = more("browse", token)
         val c = d.first("musicPlaylistShelfContinuation") ?: d.first("musicShelfContinuation")
-        if (c != null) return entries(c["contents"]).filterIsInstance<Song>().map { it.track } to token(c)
+        if (c != null) return tracks(c["contents"]) to token(c)
         val items = d.first("continuationItems")
-        return entries(items).filterIsInstance<Song>().map { it.track } to items.list.lastOrNull().first("continuationCommand")["token"].str
+        return tracks(items) to items.list.lastOrNull().first("continuationCommand")["token"].str
     }
 
     // ---- endless music

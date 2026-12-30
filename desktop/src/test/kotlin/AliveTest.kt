@@ -67,4 +67,11 @@ class AliveTest {
         sound(94, 1f, "wave-$n"); if (n == "gold") { sound(17, 1f, "wave-between"); sound(80, 0.08f, "wave-quiet"); a.player.pause(); h.run(110, "wave-rest") }; h.sc.close(); a.scope.cancel() }; assertTrue(Meter.watchers.get() >= 0) }
 
     @Test fun accounts() = runBlocking(Dispatchers.Main) { for (n in listOf("new", "refused")) { val a = app("accounts-$n"); if (n == "refused") a.accounts.spotify("x"); a.nav.go(Page.Accounts); shot("accounts-$n", a, h = 2600) } }
+    @Test fun categories() = runBlocking(Dispatchers.Main) { val names = listOf("Podcasts", "Energize", "Relax", "Work out", "Focus"); hold("home:IN:en:null", Feed(listOf(Shelf("Quick picks", songs.map { Song(it) })), chips = names.map { Mood(it, 0, "x", it) }))
+        val a = app("categories") { it.copy(chipsHidden = setOf("Focus")) }; val h = Hand(a) { PhazrApp(a, Form.Phone) }; h.run(60, "chips"); h.down(100f, CHIP_Y); h.run(60, "chips-menu"); h.up(100f, CHIP_Y); h.run(10)
+        val b = app("categories2") { it.copy(chipsHidden = setOf("Focus", "Work out")) }; b.nav.go(Page.HomeEdit); shot("chips-edit", b, h = 2900); h.sc.close(); a.scope.cancel(); b.scope.cancel() }
+    @Test fun aFeedIsOpened() = runBlocking(Dispatchers.Main) { val rss = EpisodeTest.RSS; val srv = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0); srv.createContext("/feed.xml") { x -> val b = rss.toByteArray(); x.sendResponseHeaders(200, b.size.toLong()); x.responseBody.use { it.write(b) } }; srv.start()
+        val at = "http://127.0.0.1:${srv.address.port}/feed.xml"; val c = withContext(Dispatchers.Default) { Feeds.open(at) }; val a = app("feed"); a.library.keep(c.card); a.nav.go(Page.Opened(c.card)); shot("feed", a); val s = a.streams.of(c.tracks[0]); assertEquals("https://cdn.example.com/1.mp3?x=1&y=2", s.url); assertTrue(app.phazr.ui.openCard(a, c.card).tracks.size == 2)
+        val b = app("feed-add"); shot("feed-add", b, start = app.phazr.ui.Menu.Feed); srv.stop(0); a.scope.cancel(); b.scope.cancel() }
+    private val CHIP_Y = 204f
 }
