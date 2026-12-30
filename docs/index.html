@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Phazr music player</title>
+<meta name="claude:search" content="The home page of Phazr, a free music player for Android. Visitors download the app, see how songs are prepared ahead, click through its screens and see its Material 3 theme and try its eleven colour themes. Black and gold, with a phone wearing large golden headphones. Also known as an app landing page or product site.">
+<meta name="description" content="Phazr is a free, open-source music player for Android. Search, tap, listen. No account needed.">
+<meta name="theme-color" content="#0d0c10">
+<meta property="og:title" content="Phazr: search, tap, listen">
+<meta property="og:description" content="A free, open-source music player for Android. No account needed.">
+<meta property="og:image" content="https://entaxil.github.io/Phazr/share.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<style>
+@font-face{font-family:Figtree;font-weight:400;src:url(figtree-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Figtree;font-weight:600;src:url(figtree-600.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Figtree;font-weight:800;src:url(figtree-800.woff2) format("woff2");font-display:swap}
+:root{--bg:#0d0c10;--panel:#1a181f;--line:#302c36;--ink:#fff7e3;--soft:#bdb5a6;--gold:#f2cb6c;--deep:#d79a35;--night:#19130a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:84px;background:var(--bg)}
+body{margin:0;color-scheme:dark;background:var(--bg);color:var(--ink);font:17px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+img{display:block;max-width:100%;height:auto}
+a{color:var(--gold);text-underline-offset:3px}
+h1,h2,h3,p,ul{margin:0}
+h1,h2{font-weight:800;line-height:1.04;letter-spacing:-.025em;text-wrap:balance}
+h1{font-size:clamp(44px,8.6vw,104px)}
+h2{font-size:clamp(33px,4.8vw,56px)}
+h3{font-size:19px;font-weight:600;line-height:1.3}
+p{text-wrap:pretty}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:8px}
+.band{padding:clamp(64px,9vw,128px) max(5vw,18px)}
+.in{max-width:1180px;margin:auto}
+.lead{color:var(--soft);font-size:clamp(17px,1.7vw,20px);max-width:56ch;margin-top:18px}
+
+.top{position:sticky;top:0;z-index:9;background:rgb(13 12 16/.92);border-bottom:1px solid var(--line)}
+.top .in{display:flex;align-items:center;gap:clamp(12px,2.6vw,30px);height:68px;padding:0 18px}
+.top a{color:var(--soft);text-decoration:none;font-weight:600;font-size:15px;padding:11px 0}
+.top a:hover{color:var(--ink)}
+.brand{display:flex;align-items:center;gap:11px;color:var(--ink)!important;font-size:21px!important;font-weight:800!important;margin-right:auto;letter-spacing:-.02em}
+.brand img{width:38px;height:38px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 28px;border-radius:99px;font-weight:600;font-size:17px;text-decoration:none;border:1px solid var(--line);color:var(--ink);background:var(--panel)}
+.btn:hover{border-color:var(--soft)}
+.btn.go{background:linear-gradient(140deg,#fff0c0,var(--gold) 38%,var(--deep));border:0;color:var(--night)}
+.btn.go:hover{filter:brightness(1.07)}
+.top .btn{min-height:44px;padding:0 20px;font-size:15px}
+.top .btn.go{color:var(--night)}
+
+.hero{text-align:center;padding:clamp(44px,6vw,84px) 18px 0;background:radial-gradient(60% 46% at 50% 76%,#4b3512,transparent),radial-gradient(44% 34% at 50% 100%,#8a5c17,transparent),var(--bg);overflow:clip}
+.hero .lead{margin:20px auto 0}
+.acts{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:30px}
+.small{color:var(--soft);font-size:15px;margin-top:16px}
+.stage{--w:clamp(212px,25vw,320px);position:relative;display:flex;justify-content:center;gap:clamp(34px,8vw,118px);margin-top:calc(var(--w)*.38);height:calc(var(--w)*1.72);overflow:visible}
+.phone{width:var(--w);flex:none;border-radius:calc(var(--w)*.125);border:calc(var(--w)*.022) solid #37322b;background:#000;overflow:hidden;box-shadow:0 30px 70px #000a}
+.phone img{width:100%}
+.stage>.phone{margin-top:calc(var(--w)*.3);align-self:flex-start;width:calc(var(--w)*.84)}
+.worn{position:relative;flex:none;align-self:flex-start;z-index:2}
+.worn .phone{position:relative;z-index:1}
+.worn svg{position:absolute;left:50%;top:calc(var(--w)*-.34);width:calc(var(--w)*1.6);height:auto;transform:translateX(-50%);overflow:visible;pointer-events:none}
+.worn .cups{z-index:2}
+@media(prefers-reduced-motion:no-preference){
+.worn svg{animation:put 1s cubic-bezier(.2,1.25,.4,1) .15s both}
+@keyframes put{from{transform:translate(-50%,-42%);opacity:0}}
+.cups rect.b{transform-box:fill-box;transform-origin:center;animation:beat 1.15s ease-in-out infinite alternate}
+@keyframes beat{from{transform:scaleY(.45)}}}
+@media(max-width:760px){.stage{gap:26px;height:calc(var(--w)*1.5)}.top a:not(.brand,.btn){display:none}}
+
+.gold{background:var(--gold);color:var(--night)}
+.gold .lead{color:#4d3a14}
+.queue{display:grid;grid-template-columns:repeat(13,1fr);gap:clamp(5px,.8vw,12px);margin-top:44px}
+.song{aspect-ratio:1;border-radius:clamp(7px,1vw,16px);position:relative;overflow:hidden;background:#dcb255}
+.song i{position:absolute;inset:0;background:var(--c);clip-path:inset(calc(100% - var(--f,0%)) 0 0 0);transition:clip-path .5s}
+.song i::before,.song i::after{content:"";position:absolute;border-radius:50%;background:#fff3;width:70%;aspect-ratio:1;left:var(--x);top:8%}
+.song i::after{width:44%;left:52%;top:46%}
+.song.now{box-shadow:0 0 0 4px var(--night)}
+.song.off{opacity:.42}
+.keys{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);margin-top:40px;align-items:end}
+.keys label{font-weight:600;display:block}
+output{font-weight:800;font-size:clamp(40px,6vw,68px);line-height:1;letter-spacing:-.03em;display:block;margin:4px 0 10px;font-variant-numeric:tabular-nums}
+input[type=range]{appearance:none;width:100%;height:44px;background:none;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:9px;background:#19130a40}
+input[type=range]::-moz-range-track{height:10px;border-radius:9px;background:#19130a40}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:34px;height:34px;margin-top:-12px;border-radius:50%;background:var(--night);border:0}
+input[type=range]::-moz-range-thumb{width:34px;height:34px;border-radius:50%;background:var(--night);border:0}
+.gold :focus-visible{outline-color:var(--night)}
+@media(max-width:700px){.queue{grid-template-columns:repeat(7,1fr)}.keys{grid-template-columns:1fr}}
+
+.tour{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,480px);gap:clamp(28px,6vw,96px);align-items:center;margin-top:44px}
+.tabs{display:grid;gap:2px}
+.tabs button{all:unset;box-sizing:border-box;cursor:pointer;padding:15px 20px;border-radius:18px;color:var(--soft)}
+.tabs button:focus-visible{outline:3px solid var(--gold)}
+.tabs b{font-weight:600;font-size:20px;display:block}
+.tabs span{display:none;font-size:16px;margin-top:3px}
+.tabs button:hover{color:var(--ink)}
+.tabs [aria-selected=true]{background:var(--panel);color:var(--ink)}
+.tabs [aria-selected=true] b{color:var(--gold)}
+.tabs [aria-selected=true] span{display:block;color:var(--soft)}
+.show{display:grid;place-items:center;min-height:min(150vw,700px)}
+.show .phone{--w:310px;width:min(310px,78vw)}
+.show .phone.wide{width:100%;border-width:7px;border-radius:34px}
+@media(max-width:820px){.tour{grid-template-columns:1fr}.show{min-height:0}.tabs{display:flex;overflow-x:auto;gap:6px;scrollbar-width:none}.tabs button{flex:none;padding:11px 18px}.tabs b{font-size:16px}.tabs [aria-selected=true] span{display:none}}
+.say{display:none;color:var(--soft);min-height:3.2em}
+@media(max-width:820px){.say{display:block}}
+
+.look{background:var(--tg);color:var(--ti);transition:background .5s,color .5s}
+.look .in{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(28px,6vw,90px);align-items:center}
+.look .lead{color:inherit;opacity:.78}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:30px;max-width:560px}
+.chips button{font:600 16px Figtree,system-ui,sans-serif;display:flex;align-items:center;gap:10px;min-height:46px;padding:0 18px 0 11px;border-radius:99px;cursor:pointer;color:inherit;background:none;border:1.5px solid color-mix(in srgb,currentColor 26%,transparent)}
+.chips i{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,var(--a) 50%,var(--b) 50%)}
+.chips [aria-pressed=true]{background:var(--ti);color:var(--tg);border-color:var(--ti)}
+.look :focus-visible{outline-color:var(--ta)}
+.look .phone{--w:310px;width:min(310px,78vw);margin:auto}
+@media(max-width:820px){.look .in{grid-template-columns:1fr}}
+
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:36px 44px;margin-top:48px}
+.facts h3{color:var(--gold)}
+.facts p{color:var(--soft);margin-top:6px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:28px 40px;margin:44px 0;padding:0;list-style:none}
+.steps li{border-top:3px solid var(--night);padding-top:16px;color:#4d3a14}
+.steps b{display:block;color:var(--night);font-size:21px;font-weight:800;margin-bottom:4px}
+.gold .btn.go{background:var(--night);color:var(--gold)}
+.gold .btn{background:none;color:var(--night);border:2px solid var(--night)}
+.gold a:not(.btn){color:var(--night)}
+.sum{margin-top:30px;font-size:15px;color:#4d3a14;overflow-wrap:anywhere}
+.sum button{font:600 15px Figtree,system-ui,sans-serif;background:none;border:0;border-bottom:2px solid;color:var(--night);cursor:pointer;min-height:44px;padding:0 2px;margin-left:8px}
+footer{padding:44px max(5vw,18px) 60px;color:var(--soft);font-size:15px}
+footer nav{display:flex;flex-wrap:wrap;gap:6px 26px;margin-bottom:18px}
+footer nav a{color:var(--ink);text-decoration:none;font-weight:600;padding:10px 0}
+footer nav a:hover{color:var(--gold)}
+footer p+p{margin-top:8px}
+.you{background:#101510;color:#dfe4db}.you .lead,.you .small{color:#c2c9bd}.trio{display:grid;grid-template-columns:repeat(3,minmax(0,260px));justify-content:center;gap:clamp(16px,4vw,48px);margin:40px 0 28px}.trio .phone{--w:260px;width:100%}
+@media(max-width:640px){.trio{display:flex;justify-content:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 0 12px;margin-inline:0}.trio .phone{--w:250px;flex:0 0 250px;scroll-snap-align:center}}
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+<a class="brand" href="#top"><img src="icon.png" alt="">Phazr</a>
+<a href="#screens">Screens</a><a href="#material">Material 3</a><a href="#themes">Themes</a><a href="#more">Features</a><a href="https://github.com/entaxil/Phazr">GitHub</a>
+<a class="btn go" href="#get">Get Phazr</a>
+</div></header>
+
+<main id="top">
+<section class="hero">
+<h1>Search. Tap. Listen.</h1>
+<p class="lead">Phazr is a music player for Android with a clean look and the next songs always ready. It's free, open source and works without an account.</p>
+<div class="acts"><a class="btn go" href="https://github.com/entaxil/Phazr/releases/latest/download/Phazr.apk">Download for Android</a><a class="btn" href="https://github.com/entaxil/Phazr">View on GitHub</a></div>
+<p class="small"><span id="ver"></span>Android 8.0 or newer, 64-bit</p>
+<div class="stage">
+<div class="phone"><img src="img/lock.webp" width="660" height="1466" alt="The lock screen player, with a heart and large controls"></div>
+<div class="worn">
+<svg viewBox="0 0 480 420" aria-hidden="true"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="90" y1="10" x2="420" y2="420"><stop offset="0" stop-color="#fff3c9"/><stop offset=".3" stop-color="#f2cb6c"/><stop offset=".65" stop-color="#d79a35"/><stop offset="1" stop-color="#9a6118"/></linearGradient></defs><path d="M58 300V206a182 182 0 0 1 364 0v94" fill="none" stroke="url(#g)" stroke-width="30"/><path d="M70 262v-56a170 170 0 0 1 118-162" fill="none" stroke="#fffbe9" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/></svg>
+<div class="phone"><img src="img/player.webp" width="660" height="1466" alt="The Phazr player with artwork, progress line and controls"></div>
+<svg class="cups" viewBox="0 0 480 420" aria-hidden="true"><g fill="url(#g)"><rect x="22" y="246" width="76" height="160" rx="37"/><rect x="382" y="246" width="76" height="160" rx="37"/></g><g fill="#2a1c06" fill-opacity=".62"><rect class="b" x="42" y="306" width="7" height="40" rx="3.5"/><rect class="b" x="56" y="286" width="7" height="80" rx="3.5" style="animation-delay:-.5s"/><rect class="b" x="70" y="300" width="7" height="52" rx="3.5" style="animation-delay:-.9s"/><rect class="b" x="403" y="300" width="7" height="52" rx="3.5" style="animation-delay:-.3s"/><rect class="b" x="417" y="286" width="7" height="80" rx="3.5" style="animation-delay:-.7s"/><rect class="b" x="431" y="306" width="7" height="40" rx="3.5" style="animation-delay:-.1s"/></g></svg>
+</div>
+<div class="phone"><img src="img/gold.webp" width="660" height="1466" alt="The Phazr home page"></div>
+</div>
+</section>
+
+<section class="band gold" id="ahead"><div class="in">
+<h2>The next songs are ready before you need them</h2>
+<p class="lead">While one song plays, Phazr loads the ones behind it, so a tunnel or a weak signal is less likely to stop the music. The first three come at once. The rest follow once you stay with a song.</p>
+<div class="queue" id="queue" aria-hidden="true"></div>
+<div class="keys"><div><label for="n">Songs prepared ahead</label><output id="count" for="n">10</output><input type="range" id="n" min="0" max="6" value="3" aria-valuetext="10 songs"></div>
+<p id="data"></p></div>
+</div></section>
+
+<section class="band" id="screens"><div class="in">
+<h2>Take a look around</h2>
+<p class="lead">These are the app's own screens, shown with made-up songs and artwork.</p>
+<div class="tour"><div><div class="tabs" role="tablist" aria-label="Screens" id="tabs"></div><p class="say" id="say"></p></div><div class="show" id="show" role="tabpanel" aria-live="polite"></div></div>
+</div></section>
+
+<section class="band you" id="material"><div class="in">
+<h2>Material 3, in your wallpaper's colours</h2>
+<p class="lead">Prefer the Android look? Choose Material 3 and Phazr takes its colours from your wallpaper, with a wavy progress bar and big buttons. It comes in light, dark and black.</p>
+<div class="trio"><div class="phone"><img src="img/material-light.webp" width="660" height="1466" loading="lazy" alt="Home in the light Material 3 theme, with green colours from a wallpaper"></div><div class="phone"><img src="img/material-player.webp" width="660" height="1466" loading="lazy" alt="The Material 3 player with a wavy progress bar and large buttons"></div><div class="phone"><img src="img/material-edit.webp" width="660" height="1466" loading="lazy" alt="Settings for the cover shape, its size, the progress bar and the buttons"></div></div>
+<p class="small">Wallpaper colours need Android 12 or newer. Older phones get a gold palette.</p>
+</div></section>
+
+<section class="band look" id="themes"><div class="in"><div>
+<h2>Eleven themes, or your own</h2>
+<p class="lead">Try one here. In the app you can also build your own, or let the colours follow the song that's playing.</p>
+<div class="chips" id="chips"></div></div>
+<div class="phone"><img id="themed" src="img/gold.webp" width="660" height="1466" alt="Home in the gold theme"></div>
+</div></section>
+
+<section class="band" id="more"><div class="in">
+<h2>What else it does</h2>
+<div class="facts">
+<div><h3>Keeps going when a source fails</h3><p>If YouTube can't play a song, Phazr tries a second way, then looks for the same recording on SoundCloud.</p></div>
+<div><h3>Brings your playlists along</h3><p>Import them from Spotify and YouTube Music, then keep them in one library.</p></div>
+<div><h3>Synced lyrics</h3><p>The words follow the song, when lyrics are available for it.</p></div>
+<div><h3>Shuffle without repeats</h3><p>Every song in a list plays once before any song comes back, even if you close the app halfway.</p></div>
+<div><h3>Quick hands</h3><p>Swipe a song right to play it next, or left to like it. Hold one to select several.</p></div>
+<div><h3>Downloads without doubles</h3><p>Save all your liked songs at once. If you liked a song and its official video, only one of them is saved.</p></div>
+<div><h3>Made from your listening</h3><p>Playlists like Most played and Recently liked build themselves on your phone.</p></div>
+<div><h3>Artwork for every song</h3><p>Songs without a cover get one drawn for them, in the app, on the lock screen and in the widget.</p></div>
+<div><h3>Updates itself</h3><p>Phazr tells you when a new version is out and shows what changed since yours.</p></div>
+<div><h3>Clear when something breaks</h3><p>A built-in problem report shows what went wrong. It leaves out passwords and sign-ins, and is only sent if you send it.</p></div>
+</div></div></section>
+
+<section class="band gold" id="get"><div class="in">
+<h2>Get Phazr</h2>
+<ol class="steps">
+<li><b>Download</b>Get Phazr.apk from GitHub with the button below.</li>
+<li><b>Allow the install</b>Open the file. Android may ask you to allow installs from your browser.</li>
+<li><b>Press play</b>Open Phazr, search for a song and tap it.</li>
+</ol>
+<div class="acts" style="justify-content:flex-start"><a class="btn go" href="https://github.com/entaxil/Phazr/releases/latest/download/Phazr.apk">Download for Android</a><a class="btn" href="https://github.com/entaxil/Phazr/releases/latest">See what's new</a></div>
+<p class="sum" id="sum" hidden></p>
+</div></section>
+</main>
+
+<footer><div class="in">
+<nav aria-label="More"><a href="https://github.com/entaxil/Phazr">Source code</a><a href="https://github.com/entaxil/Phazr/releases">All versions</a><a href="https://github.com/entaxil/Phazr/issues">Report a problem</a><a href="https://github.com/entaxil/Phazr/blob/main/LICENSE">GPL-3.0 license</a></nav>
+<p>Reimagined by Entax. Phazr is a modified version of <a href="https://github.com/xskysharma/1-wave">1-wave</a> and is free software under the GPL-3.0.</p>
+<p>Phazr is an independent project. It isn't affiliated with or endorsed by Google, YouTube, Spotify or SoundCloud.</p>
+</div></footer>
+
+<script>{
+const $=id=>document.getElementById(id);
+// The queue: what is loaded while the first song plays.
+const steps=[1,3,5,10,15,20,25],hues=[168,264,140,330,350,190,48,300,215,280,120,20];
+$('queue').innerHTML=Array.from({length:26},(_,i)=>{const h=hues[i%12];return `<div class="song${i?'':' now'}"><i style="--c:linear-gradient(135deg,hsl(${h} 58% 52%),hsl(${h+50} 62% 26%));--x:${(i*37)%50-14}%"></i></div>`}).join('');
+const songs=[...$('queue').children];let timers=[];
+const fill=e=>{const n=steps[$('n').value];timers.forEach(clearTimeout);timers=[];
+ $('count').textContent=n;$('n').setAttribute('aria-valuetext',n+(n===1?' song':' songs'));
+ $('data').textContent=`Up to about ${n*3} to ${n*5} MB of data if you play them all or skip past them. ${n<=3?'A good choice on a small data plan.':n===10?'This is the normal setting.':n>10?'Best on Wi-Fi.':'A light setting for mobile data.'}`;
+ songs.forEach((s,i)=>{s.classList.toggle('off',i>n);const f=s.firstChild;if(i>n){f.style.setProperty('--f','0%');return}
+  const wait=!e||matchMedia('(prefers-reduced-motion:reduce)').matches?0:i<=3?i*120:700+(i-3)*160;if(!wait){f.style.setProperty('--f','100%');return}timers.push(setTimeout(()=>f.style.setProperty('--f','100%'),wait))})};
+$('n').addEventListener('input',fill);fill();
+// The tour.
+const views=[['Home','gold','Your lists on top, then what you played last and what you play most. You choose the sections and their order.','Home, with quick tiles and recently played songs'],
+['Player','player','Large artwork, a simple progress line and colours taken from the cover.','The player with artwork and controls'],
+['Your player','material-edit','Pick the shape and size of the cover, the progress bar and the buttons you want to see.','The page where the player is customised'],
+['Your tabs','material-bar','Choose which tabs the navigation bar holds and in what order. Labels are optional.','The page where the navigation bar is arranged'],
+['Up next','queue','See what comes next, drag songs into another order, or take one out.','The list of songs that play next'],
+['Lock screen','lock','A full-screen player on your locked phone, with a like button. Android asks for permission once.','The full-screen lock screen player'],
+['Library','library','Playlists, albums and artists in one place, with lists made from what you play.','The library with playlists'],
+['Liked songs','liked','Every song you like, ready to play, sort, search or download in one go.','Liked songs with a Download all button'],
+['Artist','artist','Latest releases, top songs, albums and a station of similar music.','An artist page'],
+['Foldables','fold','On an open foldable, your music stays on the left and the player on the right.','A foldable with a playlist on the left and the player on the right']];
+$('tabs').innerHTML=views.map((v,i)=>`<button role="tab" id="t${i}" aria-controls="show"><b>${v[0]}</b><span>${v[2]}</span></button>`).join('');
+const tabs=[...$('tabs').children];
+const go=(i,focus)=>{const v=views[i],w=v[1]==='fold';tabs.forEach((t,k)=>{t.setAttribute('aria-selected',k===i);t.tabIndex=k===i?0:-1});
+ $('show').setAttribute('aria-labelledby','t'+i);$('say').textContent=v[2];
+ $('show').innerHTML=`<div class="phone${w?' wide':''}"><img src="img/${v[1]}.webp" width="${w?1200:660}" height="${w?1312:1466}" alt="${v[3]}"></div>`;
+ if(focus){tabs[i].focus({preventScroll:true});$('tabs').scrollTo({left:tabs[i].offsetLeft-$('tabs').offsetLeft-20,behavior:'smooth'})}};
+tabs.forEach((t,i)=>{t.onclick=()=>go(i,true);t.onkeydown=e=>{const d={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();go((i+d+views.length)%views.length,true)}}});go(0);
+// The themes, in the colours the app uses.
+const themes=[['Phazr Gold','gold','#0d0c10','#fff7e3','#f2cb6c','#9a6118'],['Material 3','material','#101510','#dfe4db','#9cd49f','#1d5128'],['Ultraviolet','violet','#0b0814','#f4f0ff','#a98bff','#4b2fd6'],['Aurora','aurora','#06100f','#eafbf6','#45e0b4','#2b6be0'],['Crimson Noir','crimson','#0d0608','#fff0f1','#ff5c74','#7a1238'],['Deep Cobalt','cobalt','#060a14','#edf3ff','#6ba6ff','#1c3fa8'],['Ember','ember','#0f0906','#fff4ec','#ff9350','#b0301c'],['Void','void','#000000','#ffffff','#e4e6eb','#5e636e'],['Ivory','ivory','#f6f1e6','#1e1a12','#8a5f12','#d9b469'],['Arctic','arctic','#ecf2f8','#0f1a26','#1c5fc4','#67c2e8'],['Rose Quartz','rose','#f9eef1','#2a141b','#b02a5c','#efa0b8']];
+$('chips').innerHTML=themes.map(t=>`<button aria-pressed="false"><i style="--a:${t[4]};--b:${t[5]}"></i>${t[0]}</button>`).join('');
+const chips=[...$('chips').children],wear=i=>{const t=themes[i],s=$('themes').style;const mix=['violet','aurora','crimson','cobalt','ember'].includes(t[1])?`color-mix(in srgb,${t[5]} 42%,${t[2]})`:t[1]==='gold'?'#2b200d':t[2];
+ s.setProperty('--tg',mix);s.setProperty('--ti',t[3]);s.setProperty('--ta',t[4]);$('themed').src=`img/${t[1]}.webp`;$('themed').alt=`Home in the ${t[0]} theme`;chips.forEach((c,k)=>c.setAttribute('aria-pressed',k===i))};
+chips.forEach((c,i)=>c.onclick=()=>wear(i));wear(2);
+// The newest version, asked from GitHub. Without an answer the page simply says less.
+fetch('https://api.github.com/repos/entaxil/Phazr/releases/latest').then(r=>r.ok?r.json():null).then(r=>{const a=r&&r.assets.find(x=>x.name==='Phazr.apk');if(!a)return;
+ $('ver').textContent=`Version ${r.tag_name.replace(/^v/,'')}, ${Math.round(a.size/1048576)} MB. `;const d=(a.digest||'').replace('sha256:','');if(!d)return;
+ const b=document.createElement('button');b.id='copy';b.textContent='Copy';b.onclick=()=>navigator.clipboard.writeText(d).then(()=>b.textContent='Copied',()=>b.textContent='Select it to copy');
+ $('sum').append('SHA-256 of the file: '+d,b);$('sum').hidden=false}).catch(()=>{});
+}</script>
+</body>
+</html>
