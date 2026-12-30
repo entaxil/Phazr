@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.os.Looper
+import android.view.KeyEvent
 import android.widget.RemoteViews
 import androidx.annotation.OptIn
 import androidx.media3.common.*
@@ -183,4 +184,12 @@ class Widget : AppWidgetProvider() {
             runCatching { m.updateAppWidget(ids, v) }.onFailure { Trouble.note("widget", it) } } }
 }
 /** Play on a headset wakes the app only when there is a song: a service called to the front that stays silent takes the app down. */
-@OptIn(UnstableApi::class) class HeadsetKey : MediaButtonReceiver() { override fun shouldStartForegroundService(c: Context, i: Intent) = (c.applicationContext as PhazrApplication).phazr.player.queue.value.current != null }
+@OptIn(UnstableApi::class) class HeadsetKey : MediaButtonReceiver() {
+    override fun shouldStartForegroundService(c: Context, i: Intent) = (c.applicationContext as PhazrApplication).phazr.player.queue.value.current != null
+    /** Media3 wakes a closed app for play alone. A car's skip counts too: the song changes, and the start goes on as a play. */
+    @Suppress("DEPRECATION") override fun onReceive(c: Context, i: Intent?) { val k = i?.takeIf { it.action == Intent.ACTION_MEDIA_BUTTON }?.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT); val p = (c.applicationContext as PhazrApplication).phazr.player
+        val skip = k?.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT || k?.keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS
+        if (k == null || !skip || k.action != KeyEvent.ACTION_DOWN || k.repeatCount != 0 || p.queue.value.current == null) return super.onReceive(c, i)
+        if (k.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT) p.next() else p.previous()
+        super.onReceive(c, Intent(i).putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY))) }
+}

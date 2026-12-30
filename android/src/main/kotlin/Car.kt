@@ -83,6 +83,7 @@ class Car(private val c: Context) {
         if (initial || changed) {
             initial = false
             app.inCar(mode > 0)
+            if (mode > 0) (c.applicationContext as? PhazrApplication)?.attend()
         }
     }
 

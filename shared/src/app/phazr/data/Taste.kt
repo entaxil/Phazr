@@ -29,9 +29,9 @@ class Taste(plays: List<Play>, private val data: LibraryData, private val now: L
     /** Hidden songs and artists, and songs that were left twice and never loved. */
     fun unwanted(t: Track) = t.id in data.hidden || t.artists.any { it.id != null && it.id in data.hidden } || data.settings.hideExplicit && t.explicit || data.settings.learns && (left[t.id] ?: 0) >= 2 && (songs[t.id] ?: 0.0) < 0
 
-    /** The same songs in the order that suits this listener. A little chance keeps it lively, what was just heard waits, and no artist comes twice in a row where it can be helped. */
-    fun order(l: List<Track>): List<Track> { val rest = l.distinctBy { it.id }.filterNot(::unwanted); if (!data.settings.learns || rest.size < 3) return rest; val n = rest.size
-        val sorted = rest.withIndex().sortedByDescending { (i, t) -> val ago = now - (last[t.id] ?: 0); fits(t) * 0.9 - 0.8 * i / n + dice.nextDouble() * 0.25 - (if (ago < 3 * HOUR) 1.5 else if (ago < DAY) 0.4 else 0.0) }.mapTo(ArrayList()) { it.value }
+    /** The same songs in the order that suits this listener. A little chance keeps it lively, what was just heard waits, and no artist comes twice in a row where it can be helped. With [near] they stay songs like the one that was asked for: what is liked anyway doesn't push to the front, and each time they come differently. */
+    fun order(l: List<Track>, near: Boolean = false): List<Track> { val rest = l.distinctBy { it.id }.filterNot(::unwanted); if (!data.settings.learns && !near || rest.size < 3) return rest; val n = rest.size
+        val sorted = rest.withIndex().sortedByDescending { (i, t) -> val ago = now - (last[t.id] ?: 0); (if (near) fits(t) * 0.1 - 0.6 * i / n + dice.nextDouble() * 0.8 else fits(t) * 0.9 - 0.8 * i / n + dice.nextDouble() * 0.25) - (if (ago < 3 * HOUR) 1.5 else if (ago < DAY) 0.4 else 0.0) }.mapTo(ArrayList()) { it.value }
         val out = ArrayList<Track>(n); while (sorted.isNotEmpty()) { val before = out.takeLast(2).mapNotNull { it.artists.firstOrNull()?.name }; val i = sorted.indexOfFirst { it.artists.firstOrNull()?.name !in before }; out += sorted.removeAt(if (i < 0) 0 else i) }; return out }
     /** Songs to start a station from: the best loved most often, of different artists. */
     fun seeds(n: Int): List<String> { val who = HashMap<String, String>(); ways.values.forEach { who[it.i] = key(it.a) }; data.liked.forEach { who[it.id] = key(it.artists.firstOrNull()?.name.orEmpty()) }; val far = data.liked.filter { it.source != Source.YouTube }.mapTo(HashSet()) { it.id }

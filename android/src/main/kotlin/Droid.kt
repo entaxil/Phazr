@@ -57,8 +57,10 @@ class PhazrApplication : Application() {
     private var controller: com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.MediaController>? = null
     /** Session, notification and service go, in this order: otherwise Media3 calls a service to the front that is just leaving, and Android ends the app for it. */
     fun hush() { controller?.let { androidx.media3.session.MediaController.releaseFuture(it) }; controller = null; service?.apply { end(); stopSelf() }; runCatching { stopService(Intent(this, PlayService::class.java)) } }
+    /** A paused song is announced as well: only then can a car, a headset or a watch take it up again or skip it. */
+    fun attend() { if (BuildConfig.TV || phazr.player.queue.value.current == null) return; runCatching { startService(Intent(this, PlayService::class.java)) }; link() }
     /** A connected controller keeps the service's notification in step from the first second. */
-    private fun link() { if (controller != null) return; controller = androidx.media3.session.MediaController.Builder(this, androidx.media3.session.SessionToken(this, ComponentName(this, PlayService::class.java))).buildAsync() }
+    private fun link() { controller?.let { f -> if (!f.isDone || runCatching { f.get().isConnected }.getOrDefault(false)) return; androidx.media3.session.MediaController.releaseFuture(f) }; controller = androidx.media3.session.MediaController.Builder(this, androidx.media3.session.SessionToken(this, ComponentName(this, PlayService::class.java))).buildAsync() }
 }
 
 class MainActivity : ComponentActivity() {
@@ -132,6 +134,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onResume() {
         super.onResume()
+        (application as PhazrApplication).attend()
         (application as PhazrApplication).car.look()
     }
 

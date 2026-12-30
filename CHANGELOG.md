@@ -2,6 +2,14 @@
 
 What is new in each version of Phazr, the newest first. The app reads this file: when it offers an update, it shows everything from the version you have up to the new one.
 
+## 1.9.5 (2026-12-30)
+
+### Fixed
+- A song you search for is now followed by new, similar songs in a random order. It no longer loops like a playlist when repeat was on before, or starts with songs you already know
+- A paused song can be resumed or skipped from the car, over Bluetooth and in Android Auto, also right after opening Phazr
+- Skip on a car or headset now works when Phazr was closed
+- Switching the screen off on the lock screen keeps it dark. The full-screen player is there again when you wake the phone
+
 ## 1.9.4 (2026-12-30)
 
 ### New

@@ -49,4 +49,22 @@ class ShuffleTest {
     @Test fun closedInTheMiddleOfARound() = with { p, e, lib -> val l = songs(12); l.reversed().forEach { lib.like(it) }; p.play(lib.data.value.liked, 0, Player.LIKED, shuffle = true); settle(); repeat(16) { p.next(); settle() }; p.pause(); settle(); val e2 = Deaf(); val q = player(e2, lib); q.resume(); settle(); repeat(18) { q.next(); settle() }
         val all = e.got + e2.got.drop(1); assertEquals(35, all.size); all.chunked(12).forEach { assertEquals("$all", it.size, it.toSet().size) } }
     @Test fun aClearedQueueStaysCleared() = with { p, _, _ -> p.play(songs(6), 0, "Liked", shuffle = true); settle(); val gone = p.clearUpNext(); assertEquals(5, gone.size); settle(); assertEquals(0, p.queue.value.upNext.size); p.bring(gone); assertEquals(gone, p.queue.value.upNext) }
+
+    // ---- one song by search, and others like it
+    private fun yt(n: Int) = Track("song%07d".format(n), "Tune number $n ${('a' + n % 26)}${('a' + n / 26 % 26)}", listOf(Ref("Artist $n")), seconds = 200)
+    /** Hands out stations as YouTube does: ten songs each, half of them known already; now and then nothing new, or no answer. */
+    private fun likes(p: Player, asked: ArrayList<String>, bad: Set<Int> = emptySet()) { var n = 0; p.similar = { seed, token -> asked += token ?: seed; val k = n++; if (k in bad) throw java.io.IOException("no answer"); if (k % 4 == 3) YtMusic.Station(listOf(yt(1), yt(2)), "t$k", null) else YtMusic.Station((k * 5 until k * 5 + 10).map { yt(it + 1) }, "t$k", null) } }
+    @Test fun aSearchedSongNeverGoesInCircles() = with { p, e, lib -> val asked = ArrayList<String>(); likes(p, asked); repeat(10) { lib.like(yt(it + 1)) }
+        // A playlist was repeated before.
+        p.play(songs(4), 0, "Trip"); while (p.queue.value.repeat != Repeat.All) p.cycleRepeat(); settle(); e.got.clear()
+        p.playRadio(yt(0), "Search: tune"); settle(); assertEquals(Repeat.Off, p.queue.value.repeat); assertFalse(p.queue.value.shuffled); repeat(60) { over(p, e) }
+        assertEquals("plays on and on: ${e.got.size}", 61, e.got.size); assertEquals("never the same again", 61, e.got.toSet().size); assertEquals(yt(0).id, e.got[0]); assertTrue(e.got.none { it.startsWith("s") && it.length < 4 })
+        // The list has its way back.
+        p.play(songs(4), 0, "Trip"); settle(); assertEquals(Repeat.All, p.queue.value.repeat); e.got.clear(); repeat(6) { over(p, e) }; assertEquals(listOf("s1", "s2", "s3", "s0", "s1", "s2"), e.got.toList()) }
+    @Test fun aLostAnswerDoesNotEndTheStation() = with { p, e, _ -> val asked = ArrayList<String>(); likes(p, asked, setOf(0, 2, 5)); p.playRadio(yt(0), "Search"); settle(); repeat(30) { over(p, e) }; assertEquals(31, e.got.toSet().size); assertEquals(31, e.got.size) }
+    @Test fun shuffledTheStationStillDoesNotCircle() = with { p, e, _ -> likes(p, ArrayList()); p.playRadio(yt(0), "Search"); p.toggleShuffle(); settle(); repeat(30) { over(p, e) }; assertEquals("${e.got}", 31, e.got.toSet().size) }
+    @Test fun afterARestartItGoesOnToo() = with { p, e, lib -> likes(p, ArrayList()); p.playRadio(yt(0), "Search: x"); settle(); p.cycleRepeat(); assertEquals(Repeat.All, p.queue.value.repeat); p.pause(); settle(); val e2 = Deaf(); val q = player(e2, lib); likes(q, ArrayList()); assertEquals(Repeat.Off, q.queue.value.repeat); q.resume(); settle(); repeat(30) { over(q, e2) }; assertEquals("${e2.got}", 31, e2.got.toSet().size) }
+    /** The first song is the one that was asked for, the others come differently each time, and what is liked anyway doesn't lead. */
+    @Test fun likedSongsDoNotLead() = with { p, _, lib -> val l = (1..40).map { yt(it) }; l.takeLast(10).forEach { lib.like(it) }; p.similar = { _, _ -> YtMusic.Station(l, null, null) }; val firsts = ArrayList<List<String>>(); repeat(12) { p.playRadio(yt(0), "Search"); delay(80); firsts += p.queue.value.tracks.drop(1).take(10).map { it.id } }
+        val liked = l.takeLast(10).mapTo(HashSet()) { it.id }; val share = firsts.flatten().count { it in liked } / 120.0; assertTrue("liked among the first ten: $share", share < 0.3); assertTrue("different each time", firsts.toSet().size >= 11) }
 }
