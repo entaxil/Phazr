@@ -138,3 +138,6 @@ data class Results(val top: Entry?, val entries: List<Entry>, val next: String? 
 @Serializable data class Word(val start: Long, val end: Long, val text: String)
 @Serializable data class Line(val start: Long, val end: Long, val text: String, val words: List<Word> = emptyList())
 @Serializable data class Lyrics(val lines: List<Line>, val synced: Boolean, val byWord: Boolean, val source: String)
+
+/** An episode of a podcast, from its own feed or from YouTube Music: it is taken up where it was left. */
+val Track.episode: Boolean get() = source == Source.Feed || album?.id?.startsWith("MPSP") == true

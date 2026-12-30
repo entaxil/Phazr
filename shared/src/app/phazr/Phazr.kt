@@ -1,6 +1,7 @@
 package app.phazr
 
 import app.phazr.ui.CarOptions
+import app.phazr.ui.forgetPages
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -74,6 +75,8 @@ interface Platform {
     val copiesBackup: Boolean get() = false; fun pickBackupCopy(done: (String) -> Unit) {}; suspend fun writeCopy(place: String, text: String): Boolean = false
     /** Whether a file or folder that was once chosen can still be read from here. */
     fun reaches(place: String): Boolean = File(place).exists()
+    /** Offers the tile for the notification shade, and says how that went. Null where there are none. */
+    val tile: ((said: (String) -> Unit) -> Unit)? get() = null
     fun secret(key: String): String?
     fun secret(key: String, value: String?)
     /** Installs or opens a new version that has been fetched and checked. */
@@ -146,6 +149,12 @@ class Phazr(val platform: Platform) {
     /** Where a folding phone bends while it stands half open, in pixels of the window; null when it lies flat. */
     var fold by mutableStateOf<Fold?>(null)
     val toasts = mutableStateListOf<Pair<Long, String>>()
+    /** The language that YouTube Music answers in. */
+    val tongue: String get() = library.data.value.settings.let { it.language ?: it.appLanguage ?: platform.language }
+    /** Changes the language of the app, and of what comes from YouTube Music with it. Null follows the phone. */
+    fun speak(l: String?) { library.settings { it.copy(appLanguage = l) }; follow() }
+    /** Takes the language from the settings, also after a backup came back. */
+    fun follow() { val s = library.data.value.settings; Words.speak(s.appLanguage, platform.language); if (YtMusic.language != tongue) { YtMusic.language = tongue; forgetPages() } }
     fun say(text: String) { val k = System.nanoTime(); if (toasts.lastOrNull()?.second == text) return; toasts += k to text; scope.launch { delay(2600); toasts.removeAll { it.first == k } } }
     /** Own music, read once and again on request. */
     /** On a car's screen right now. */
@@ -156,7 +165,7 @@ class Phazr(val platform: Platform) {
     val verse = Verse(this)
 
     init {
-        library.data.value.settings.let { YtMusic.region = it.region ?: platform.country; YtMusic.language = it.language ?: platform.language }
+        library.data.value.settings.let { YtMusic.region = it.region ?: platform.country; YtMusic.language = it.language ?: it.appLanguage ?: platform.language; Words.speak(it.appLanguage, platform.language) }
         scope.launch { delay(3000); downloads.resume() }
         scope.launch { delay(650); while (true) { if (library.data.value.settings.lookForUpdates) updates.look(quiet = true); delay(6 * 3_600_000L) } }
     }
@@ -219,14 +228,14 @@ class Backups(private val app: Phazr) {
     fun restore(text: String) { app.scope.launch {
         val r = try { withContext(Dispatchers.IO) { app.library.import(text) { app.platform.reaches(it) } } } catch (e: CancellationException) { throw e } catch (_: Exception) { app.say("This isn't a Phazr backup"); return@launch }
         r.extras[CLIENT]?.let(app.accounts::client); (app.platform as? CarOptions)?.let { c -> r.extras[CAR]?.toBooleanStrictOrNull()?.let { if (it != c.bluetoothCar) c.useBluetoothCar(it) } }
-        app.player.restored(r.queue); app.readOwn()
+        app.player.restored(r.queue); app.readOwn(); app.follow()
         app.say(if (r.lostFolder) "Everything is back. Choose your music folders again in Settings" else "Everything is back: ${r.added} added, and all your settings") } }
     companion object { private const val CLIENT = "spotify"; private const val CAR = "car"; const val NAME = "Phazr backup"; const val KEEP = 7 }
 }
 
 /** The words of a song. Some come without their length; the player knows it as soon as they sound, and only then can the right version be told from others. */
 suspend fun Phazr.words(t: Track): Lyrics? {
-    if (t.source == Source.Feed) return null
+    if (t.episode) return null
     if (t.source == Source.Server) {
         val local = try { withContext(Dispatchers.IO) { server()?.lyrics(t) } }
             catch (e: CancellationException) { throw e } catch (_: Exception) { null }
@@ -486,7 +495,7 @@ class Updates(private val app: Phazr) {
         if (job?.isActive == true) { if (!quiet) shown = true; return }
         try {
             val r = Net.json("https://api.github.com/repos/$REPO/releases/latest", mapOf("Accept" to "application/vnd.github+json"), tries = 2)
-            val v = r["tag_name"].str.orEmpty().trimStart('v'); val names = r["assets"].list.associateBy { it["name"].str.orEmpty() }
+            val v = r["tag_name"].str.orEmpty().trimStart('v', 'V'); val names = r["assets"].list.associateBy { it["name"].str.orEmpty() }
             val f = app.platform.updateFile(names.keys.toList())?.let { names[it] }
             if (newer(v, app.platform.version) && f != null && f["digest"].str?.startsWith("sha256:") == true) { val n = Release(v, found?.takeIf { it.version == v }?.notes ?: news(v) ?: r["body"].str.orEmpty(), f["name"].str!!, f["browser_download_url"].str!!, f["size"].long ?: 0, f["digest"].str!!.removePrefix("sha256:"))
                 if (found?.sha != n.sha) { if (job?.isActive == true) stop(); ready = null; got = 0; found = n }; if (ready?.exists() != true) ready = withContext(Dispatchers.IO) { File(dir, n.file).takeIf { it.length() == n.size && sum(it) == n.sha } }; note = null

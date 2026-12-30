@@ -354,7 +354,7 @@ object YtMusic {
         val by = h["straplineTextOne"].runs.firstOrNull()?.let { Ref(it["text"].str.orEmpty(), it.at("navigationEndpoint", "browseEndpoint", "browseId").str) }
         val album = if (card.kind == Kind.Album) Ref(title, card.id) else null
         val tracks = tracks(shelf["contents"])
-            .map { t -> if (card.kind == Kind.Podcast) t.copy(art = t.art ?: art, artists = t.artists.ifEmpty { listOf(Ref(title)) }) else if (album == null) t else t.copy(album = album, art = t.art ?: art, artists = t.artists.filter { it.id != null }.ifEmpty { listOfNotNull(by) }) }
+            .map { t -> if (card.kind == Kind.Podcast) t.copy(album = Ref(title, card.id), art = t.art ?: art, artists = t.artists.ifEmpty { listOf(Ref(title)) }) else if (album == null) t else t.copy(album = album, art = t.art ?: art, artists = t.artists.filter { it.id != null }.ifEmpty { listOfNotNull(by) }) }
         return Collection(
             card.copy(title = title, art = art, subtitle = h["subtitle"].text ?: card.subtitle), tracks,
             h.first("musicDescriptionShelfRenderer")["description"].text, h["secondSubtitle"].text.orEmpty(), token(shelf),

@@ -273,6 +273,11 @@ object Import {
     }
     /** The link of a Spotify playlist or album in what someone pasted, such as the whole text of a shared message. */
     fun spotifyLink(text: String): String? = service(text.trim())?.takeIf { val u = it.lowercase(); "spotify.link/" in u || "spotify." in u && Regex("/(playlist|album)/").containsMatchIn(u) }
+    /** One and the same list has one address, however its link was shared. Null for what isn't a link. */
+    fun address(text: String): String? { val t = text.trim(); youtubeLink(t)?.let { return it }; val l = Regex("https?://\\S+").find(t)?.value ?: return null; if (t.length > l.length + 200) return null; return l.substringBefore('?').substringBefore('#').trimEnd('/').replace(Regex("^http://"), "https://").replace(Regex("/intl-[a-z]+/"), "/") }
+    /** Every song of a list on YouTube Music. */
+    suspend fun all(card: Card): List<Track> { val c = YtMusic.collection(card); val out = c.tracks.toMutableList(); val seen = HashSet<String>(); var n = c.next
+        while (out.size < MAX) { val t = n ?: break; if (!seen.add(t)) break; val (more, next) = YtMusic.collectionMore(t); if (more.isEmpty()) break; out += more; n = next }; return out.take(MAX) }
     /** The same for YouTube and YouTube Music. Lists that only their owner can see, such as Watch later, are none. */
     fun youtubeLink(text: String): String? = youtubeList(text.trim())?.takeIf { it !in setOf("WL", "LL", "LM", "HL") }?.let { "https://music.youtube.com/playlist?list=$it" }
     private suspend fun spotify(link: String): Found {

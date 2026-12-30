@@ -9,7 +9,9 @@ import kotlinx.serialization.encodeToString
 import java.io.File
 import java.time.*
 
-@Serializable data class Playlist(val id: String, val name: String, val tracks: List<Track> = emptyList(), val made: Long = 0, val about: String = "", /** Songs taken out by hand from a list that is kept up to date: they do not come back. */ val dropped: Set<String> = emptySet())
+/** An episode that was heard to its end. */
+const val HEARD = -1L
+@Serializable data class Playlist(val id: String, val name: String, val tracks: List<Track> = emptyList(), val made: Long = 0, val about: String = "", /** Songs taken out by hand from a list that is kept up to date: they do not come back. */ val dropped: Set<String> = emptySet(), /** Where it was imported from by link; new songs there are added here. */ val link: String? = null, /** When that link was last read. */ val checked: Long = 0)
 @Serializable enum class Look { System, Dark, Black, Light }
 @Serializable enum class AppFont(val label: String) {
     Wave("Figtree"), Inter("Inter"), Sans("System sans"), Serif("Serif"), Mono("Monospace")
@@ -40,7 +42,7 @@ data class Settings(
     val autoSync: Boolean = true, val likeSync: Boolean = false, val syncedAt: Long = 0, /** A second copy of the backup, in a file of the user's choice. */ val backupCopy: String = "",
     val autoBackup: Boolean = true, val backupAt: Long = 0, /** How many songs of the queue are fetched whole while this one plays. */ val bufferAhead: Int = 10, /** Which of the app's own measures these settings have been given already. */ val tuned: Int = 0,
     /** Home: the order of its parts, and those that are left out. Library: how it is sorted, whether it stands in tiles, and what stays on top. */
-    val homeOrder: List<String> = emptyList(), val homeHidden: Set<String> = setOf("artists", "chart", "because"), /** The categories at the top of Home that are left out, such as Podcasts or Relax. */ val chipsHidden: Set<String> = emptySet(), val librarySort: Int = 0, val libraryGrid: Boolean = false, val pinned: Set<String> = emptySet(),
+    val homeOrder: List<String> = emptyList(), /** The language of the app itself; null follows the phone. */ val appLanguage: String? = null, val homeHidden: Set<String> = setOf("artists", "chart", "because"), /** The categories at the top of Home that are left out, such as Podcasts or Relax. */ val chipsHidden: Set<String> = emptySet(), val librarySort: Int = 0, val libraryGrid: Boolean = false, val pinned: Set<String> = emptySet(),
     /** SoundCloud may help out where YouTube fails. */ val cloud: Boolean = true,
     /** Lists that are kept on the device ("liked" or a playlist), the mix of what is played most, what the user took off by hand, and what the mix brought. */
     val keepOffline: Set<String> = emptySet(), val smartDownloads: Boolean = false, val offlineSkip: Set<String> = emptySet(), val smartIds: Set<String> = emptySet(), /** Songs can be pushed aside: to play next, or to like. */ val swipe: Boolean = true,
@@ -62,6 +64,7 @@ data class MasterRestore(val quality: Quality, val mobile: Quality, val download
 @Serializable
 data class LibraryData(
     val liked: List<Track> = emptyList(), val playlists: List<Playlist> = emptyList(), val saved: List<Card> = emptyList(), val recent: List<Track> = emptyList(),
+    /** Podcast episodes and how far they were heard. */ val episodes: Map<String, Long> = emptyMap(),
     val downloads: Map<String, Downloaded> = emptyMap(), val stations: List<Track> = emptyList(), val searches: List<String> = emptyList(), val hidden: Set<String> = emptySet(),
     val sound: SoundSettings = SoundSettings(), val settings: Settings = Settings(), val curves: List<EqCurve> = emptyList(), val sounds: List<OwnSound> = emptyList(),
     val queue: List<Track> = emptyList(), val queueIndex: Int = 0, val queueFrom: String = "", val queuePosition: Long = 0, val repeat: Repeat = Repeat.Off, val details: Map<String, Track> = emptyMap(),
@@ -156,10 +159,22 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     fun searched(q: String) = change { d -> d.copy(searches = (listOf(q) + d.searches.filter { !it.equals(q, true) }).take(20)) }
     fun forgetSearch(q: String?) = change { d -> d.copy(searches = if (q == null) emptyList() else d.searches - q) }
     fun create(name: String, tracks: List<Track> = emptyList()): Playlist { val p = Playlist(java.util.UUID.randomUUID().toString(), name.trim().ifEmpty { "My playlist" }, tracks, System.currentTimeMillis()); change { it.copy(playlists = listOf(p) + it.playlists) }; return p }
-    fun playlist(id: String, f: (Playlist) -> Playlist) = change { d -> d.copy(playlists = d.playlists.map { p -> if (p.id != id) p else { val x = f(p); if (!id.startsWith("from:")) x else { val now = x.tracks.mapTo(HashSet()) { it.id }; x.copy(dropped = (p.dropped + p.tracks.map { it.id }).filterTo(LinkedHashSet()) { it !in now }) } } }) }
+    fun playlist(id: String, f: (Playlist) -> Playlist) = change { d -> d.copy(playlists = d.playlists.map { p -> if (p.id != id) p else { val x = f(p); if (!id.startsWith("from:") && p.link == null) x else { val now = x.tracks.mapTo(HashSet()) { it.id }; x.copy(dropped = (p.dropped + p.tracks.map { it.id }).filterTo(LinkedHashSet()) { it !in now }) } } }) }
     /** A list from an account: made once, and later only added to. */
     fun bring(id: String, name: String, tracks: List<Track>) = change { d -> if (d.playlists.none { it.id == id }) d.copy(playlists = listOf(Playlist(id, name, tracks, System.currentTimeMillis())) + d.playlists)
         else d.copy(playlists = d.playlists.map { p -> if (p.id != id) p else { val have = p.tracks.mapTo(HashSet()) { it.id }; p.copy(tracks = p.tracks + tracks.filter { it.id !in have && it.id !in p.dropped }) } }) }
+    /** A list that came by link: found again by its link it only gets the songs it lacks, at its end. Songs taken out by hand stay out, and what was renamed or put in order here stays so. */
+    fun follow(link: String, name: String, tracks: List<Track>): Pair<Playlist, Int> { val now = System.currentTimeMillis(); val l = tracks.distinctBy { it.id }; val ids = l.mapTo(HashSet()) { it.id }
+        // A list that was imported before links were kept is known by its name and its songs.
+        fun same(p: Playlist) = p.link == null && !p.id.startsWith("from:") && p.tracks.size >= 3 && p.name.trim().equals(name.trim(), true) && p.tracks.count { it.id in ids } * 10 >= p.tracks.size * 6
+        val old = data.value.playlists.let { all -> all.firstOrNull { it.link == link } ?: all.firstOrNull(::same) } ?: return create(name, l).let { p -> change { d -> d.copy(playlists = d.playlists.map { if (it.id == p.id) it.copy(link = link, checked = now) else it }) }; p to l.size }
+        val exact = "youtube.com/" in link; var added = 0
+        change { d -> d.copy(playlists = d.playlists.map { p -> if (p.id != old.id) p else { val have = p.tracks.mapTo(HashSet()) { it.id }; val new = l.filter { it.id !in have && it.id !in p.dropped }.let { if (exact) it else Twins.missing(it, p.tracks) }; added = new.size; p.copy(tracks = p.tracks + new, link = link, checked = now) } }) }
+        return old to added }
+    fun looked(id: String) = change { d -> d.copy(playlists = d.playlists.map { if (it.id == id) it.copy(checked = System.currentTimeMillis()) else it }) }
+    /** How far an episode was heard, in milliseconds; [HEARD] once it was heard to its end. */
+    fun place(id: String): Long = data.value.episodes[id] ?: 0
+    fun place(id: String, ms: Long) { if (data.value.episodes[id] == ms) return; change { d -> d.copy(episodes = (d.episodes - id + (id to ms)).let { if (it.size > 3000) it.entries.drop(it.size - 3000).associate { e -> e.key to e.value } else it }) } }
     fun addTo(id: String, t: List<Track>) = playlist(id) { p -> val have = p.tracks.mapTo(HashSet()) { it.id }; p.copy(tracks = p.tracks + t.filter { it.id !in have }) }
     fun delete(id: String) = change { d -> d.copy(playlists = d.playlists.filter { it.id != id }) }
     fun downloaded(d: Downloaded) = change { it.copy(downloads = it.downloads + (d.track.id to d)) }
@@ -218,7 +233,7 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
                 liked = (d.liked + o.liked).distinctBy { it.id }, saved = (d.saved + o.saved).distinctBy { it.id }, stations = (d.stations + o.stations).distinctBy { it.id }, recent = (d.recent + o.recent).distinctBy { it.id }.take(200),
                 playlists = o.playlists.map { q -> val p = d.playlists.firstOrNull { it.id == q.id } ?: return@map q; val l = (q.tracks + p.tracks).distinctBy { it.id }; val now = l.mapTo(HashSet()) { it.id }; q.copy(tracks = l, dropped = (p.dropped + q.dropped).filterTo(LinkedHashSet()) { it !in now }) }.let { l -> d.playlists.filter { p -> l.none { it.id == p.id } } + l },
                 curves = (o.curves + d.curves).distinctBy { it.name }, sounds = (o.sounds + d.sounds).distinctBy { it.name }, moments = (d.moments + o.moments).distinctBy { it.track.id to it.at }, feel = d.feel + o.feel, hidden = d.hidden + o.hidden,
-                searches = (d.searches + o.searches).distinctBy { it.lowercase() }.take(20), details = d.details + o.details, passed = (d.passed + o.passed).distinct().sortedBy { it.t }.takeLast(800), downloads = files + d.downloads, rounds = d.rounds + o.rounds, masterRestore = o.masterRestore,
+                searches = (d.searches + o.searches).distinctBy { it.lowercase() }.take(20), details = d.details + o.details, passed = (d.passed + o.passed).distinct().sortedBy { it.t }.takeLast(800), downloads = files + d.downloads, rounds = d.rounds + o.rounds, episodes = o.episodes + d.episodes, masterRestore = o.masterRestore,
                 queuedSongs = d.queuedSongs.ifEmpty { o.queuedSongs },
                 // A backup made in the car holds the car's sound; the user's own stands beside it.
                 sound = x.homeSound ?: o.sound,

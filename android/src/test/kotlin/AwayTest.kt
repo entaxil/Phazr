@@ -59,4 +59,6 @@ class AwayTest {
         screen(true); pass(20); opened(); val act = Robolectric.buildActivity(LockActivity::class.java).create().start().resume(); pass(3000); assertEquals(0, notes.size()); opened()
         act.pause().stop(); screen(false); pass(4000); assertFalse("waits", opened()); assertEquals(0, notes.size()); assertFalse(act.get().isFinishing); app.player.pause(); power.turnScreenOn(true); act.restart().start().resume(); pass(3000); assertFalse("still there, paused as well", act.get().isFinishing); assertFalse(opened())
         act.get().finish(); act.pause().stop().destroy(); a.hush() }
+
+    @Test fun theTilePlaysAndPauses() { paused(); val t = Robolectric.buildService(PlayTile::class.java).create().get(); t.onStartListening(); pass(50); t.onClick(); until("plays") { app.player.state.value.playing }; t.onClick(); until("pauses") { !app.player.state.value.playing }; t.onStopListening(); a.hush() }
 }

@@ -125,6 +125,14 @@ class Accounts(
                 if (!quiet) _state.update { it.copy(told = text) }; if (!quiet) say(if (failed.isEmpty()) "Playlists imported" else "Some playlists couldn't be imported")
             } finally { _state.update { it.copy(work = null) }; keepMatches() } } }
     fun stop() { job?.cancel() }
+    // ---- lists that came by link
+    private val following = Mutex()
+    /** Reads a list again and adds what is new in it. Returns how many songs came, or null when it can't be read now. */
+    suspend fun update(id: String): Int? = following.withLock { val p = library.data.value.playlists.firstOrNull { it.id == id } ?: return null; val link = p.link ?: return null
+        try { val l = withContext(Dispatchers.Default) { listed(link) }; if (l.isEmpty()) return null; withContext(Dispatchers.Default) { library.follow(link, p.name, l) }.second } catch (e: CancellationException) { throw e } catch (e: Exception) { Trouble.note("playlist link", e); null } finally { library.looked(id); keepMatches() } }
+    /** All songs behind a link; what was matched before is not looked up again. */
+    internal var listed: suspend (String) -> List<Track> = { link -> val f = Import.read(link); f.card?.let { Import.all(it) } ?: match(f.wanted.distinct()) { } }
+    private suspend fun follow(now: Long = System.currentTimeMillis()) { for (p in library.data.value.playlists) if (p.link != null && now - p.checked > 6 * 3_600_000L) { if (!online()) return; update(p.id); delay(2000) } }
     // ---- what was matched once stays matched, also after a restart
     private fun name(w: Import.Wanted) = "${w.title}\u0001${w.artist}\u0001${w.seconds}"
     private val book = dir?.let { java.io.File(it, "matches.json") }; @Volatile private var fresh = false
@@ -135,7 +143,7 @@ class Accounts(
         scope.launch { withContext(Dispatchers.IO) { seen.entries.filter { it.value.id == old.id }.forEach { seen[it.key] = new }; fresh = true }; keepMatches() } }
 
     // ---- once a day, and at a start after a long time
-    init { library.onLike = ::liked; scope.launch { delay(15_000); while (true) { try { daily() } catch (e: CancellationException) { throw e } catch (_: Exception) {}; delay(30 * 60_000L) } } }
+    init { library.onLike = ::liked; scope.launch { delay(15_000); while (true) { try { follow(); daily() } catch (e: CancellationException) { throw e } catch (_: Exception) {}; delay(30 * 60_000L) } } }
     suspend fun daily(now: Long = System.currentTimeMillis()) { if (!online()) return; val s = library.data.value.settings; push(); if (_state.value.signed.isEmpty() || now - s.syncedAt < 20 * 3_600_000L) return
         if (s.likeSync) pull()
         if (s.autoSync) { val l = library.data.value.playlists.mapNotNull { p -> val k = p.id.removePrefix("from:").takeIf { it != p.id } ?: return@mapNotNull null; val m = MusicAccount.entries.firstOrNull { it.name == k.substringBefore(':') } ?: return@mapNotNull null; Remote(m, k.substringAfter(':'), p.name) }.filter { it.service in _state.value.signed }; if (l.isNotEmpty() && job?.isActive != true) { bring(l, quiet = true); job?.join() } }

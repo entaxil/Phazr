@@ -18,7 +18,7 @@ import app.phazr.data.*
 @Composable fun AccountCards() { val app = LocalApp.current; val p = paint; val st by app.accounts.state.collectAsState()
     Column(Modifier.widthIn(max = 720.dp + side() * 2).fillMaxWidth().padding(horizontal = side(), vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         st.work?.let { w -> Column(Modifier.fillMaxWidth().raisedCard(RoundedCornerShape(24.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            T(w.name, Type.item, lines = 2)
+            N(w.name, Type.item, lines = 2)
             if (w.of > 0) Filling(w.done / w.of.toFloat(), "${w.done} of ${w.of}", Modifier.fillMaxWidth()) else T(if (w.done > 0) "${w.done} songs so far" else "Reading the playlist", Type.small, color = p.soft)
             Pill("Stop", Icons.Rounded.Close) { app.accounts.stop() } } }
         T("Signing in is optional. Phazr plays, searches and downloads without an account, and public playlists can be imported with their link.", Type.small, Modifier.padding(horizontal = 6.dp), p.soft, 6)
@@ -47,7 +47,7 @@ import app.phazr.data.*
             Column { lists.forEach { r -> key(r.id) { val on = r.id in chosen
                 Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(16.dp), sink = 0.985f, role = androidx.compose.ui.semantics.Role.Checkbox, label = r.name) { chosen = if (on) chosen - r.id else chosen + r.id }.semantics { selected = on }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Art(r.art, Modifier.size(48.dp), RoundedCornerShape(10.dp), 180, Icons.AutoMirrored.Rounded.QueueMusic); Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) { T(r.name, Type.item); T(listOfNotNull(r.about.ifBlank { null }, if ("from:${r.key}" in here) "In your library" else null).joinToString(" • "), Type.small, color = p.soft) }; Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) { N(r.name, Type.item); T(listOfNotNull(r.about.ifBlank { null }, if ("from:${r.key}" in here) "In your library" else null).joinToString(" • "), Type.small, color = p.soft) }; Spacer(Modifier.width(10.dp))
                     Box(Modifier.size(24.dp).clip(CircleShape).background(if (on) p.accent else Color.Transparent).border(1.5.dp, if (on) p.accent else p.faint, CircleShape), contentAlignment = Alignment.Center) { if (on) Ic(Icons.Rounded.Check, 16.dp, p.onAccent) } } } } }
             T("Importing a list again adds its new songs and removes nothing.", Type.small, color = p.soft, lines = 3)
             if (s == MusicAccount.YouTube) { val menu = LocalMenu.current; val d = app.library.data.collectAsState().value; val on = d.settings.likeSync; Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))

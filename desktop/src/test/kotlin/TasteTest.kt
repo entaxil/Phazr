@@ -44,4 +44,5 @@ class TasteTest {
         assertTrue(n.back()); assertTrue(n.open); assertEquals("cover", n.side); assertTrue(n.back()); assertFalse(n.open); assertEquals(Page.SettingsPage, n.current.page)
         assertTrue(n.back()); assertEquals(Page.Explore, n.current.page); assertTrue(n.back()); assertEquals(Page.Home, n.current.page); assertFalse(n.canBack); assertFalse(n.back()) }
     @Test fun thePlayerOpensWithoutLyrics() { val n = Nav(); n.roomy = true; n.side = "lyrics"; n.show(); assertNull(n.side) }
+    @Test fun chanceNeverBreaksTheOrder() { val d = LibraryData(); val l = (1..90).map { Track("song%07d".format(it), "Tune $it", listOf(Ref("Artist ${it % 40}")), seconds = 200) }; repeat(4000) { n -> val o = Taste(emptyList(), d).order(l, near = n % 2 == 0); assertEquals(90, o.size); if (n < 50) assertEquals(l.toSet(), o.toSet()) } }
 }

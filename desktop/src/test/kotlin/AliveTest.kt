@@ -74,4 +74,7 @@ class AliveTest {
         val at = "http://127.0.0.1:${srv.address.port}/feed.xml"; val c = withContext(Dispatchers.Default) { Feeds.open(at) }; val a = app("feed"); a.library.keep(c.card); a.nav.go(Page.Opened(c.card)); shot("feed", a); val s = a.streams.of(c.tracks[0]); assertEquals("https://cdn.example.com/1.mp3?x=1&y=2", s.url); assertTrue(app.phazr.ui.openCard(a, c.card).tracks.size == 2)
         val b = app("feed-add"); shot("feed-add", b, start = app.phazr.ui.Menu.Feed); srv.stop(0); a.scope.cancel(); b.scope.cancel() }
     private val CHIP_Y = 204f
+    @Test fun languages() = runBlocking(Dispatchers.Main) { for ((l, part) in listOf("de" to "Look", "es" to "Language", "fr" to "Backup")) { val a = app("lang-$l") { it.copy(appLanguage = l) }; a.follow(); a.nav.go(Page.SettingsPage); a.nav.part = part; shot("lang-$l", a, h = 1800); a.scope.cancel() }
+        val a = app("lang-pt") { it.copy(appLanguage = "pt") }; a.follow(); a.nav.go(Page.SettingsPage); shot("lang-pt", a, h = 1800); a.speak("en"); a.scope.cancel()
+        val b = app("lang-menu") { it.copy(appLanguage = "de") }; b.follow(); val t = Track("abcdefghijk", "Home", listOf(Ref("Library"))); b.library.like(t); b.nav.go(Page.Mine2("liked")); shot("lang-menu", b, start = app.phazr.ui.Menu.ForSong(t)); b.speak("en"); b.scope.cancel() }
 }

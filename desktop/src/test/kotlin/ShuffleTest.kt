@@ -67,4 +67,14 @@ class ShuffleTest {
     /** The first song is the one that was asked for, the others come differently each time, and what is liked anyway doesn't lead. */
     @Test fun likedSongsDoNotLead() = with { p, _, lib -> val l = (1..40).map { yt(it) }; l.takeLast(10).forEach { lib.like(it) }; p.similar = { _, _ -> YtMusic.Station(l, null, null) }; val firsts = ArrayList<List<String>>(); repeat(12) { p.playRadio(yt(0), "Search"); delay(80); firsts += p.queue.value.tracks.drop(1).take(10).map { it.id } }
         val liked = l.takeLast(10).mapTo(HashSet()) { it.id }; val share = firsts.flatten().count { it in liked } / 120.0; assertTrue("liked among the first ten: $share", share < 0.3); assertTrue("different each time", firsts.toSet().size >= 11) }
+
+    // ---- podcasts remember their place
+    private fun ep(n: Int) = Track("https://x.example/$n.mp3", "Part $n", listOf(Ref("Show")), album = Ref("Show", "feed:https://x.example/f"), seconds = 200, source = Source.Feed)
+    @Test fun anEpisodeIsTakenUpWhereItWasLeft() = with { p, e, lib -> val l = listOf(ep(1), ep(2), ep(3)); p.play(l, 0, "Show"); settle(); assertEquals(0L, e.at); e.at = 90_000; p.play(songs(3), 0, "Trip"); settle()
+        assertEquals("songs start at their start", 0L, e.at); p.play(l, 0, "Show"); settle(); assertEquals("left without a pause it is kept as well", 87_000L, e.at)
+        e.at = 90_000; p.pause(); assertEquals(90_000L, lib.place(ep(1).id)); p.jump(1); settle(); assertEquals(0L, e.at); e.at = 60_000; p.jump(0); settle(); assertEquals(87_000L, e.at); p.jump(1); settle(); assertEquals(57_000L, e.at)
+        // Heard to the end it counts as played, and starts anew.
+        over(p, e); assertEquals(HEARD, lib.place(ep(2).id)); assertEquals("https://x.example/3.mp3", p.queue.value.current!!.id); assertEquals(0L, e.at); p.jump(1); settle(); assertEquals(0L, e.at)
+        e.at = 198_000; p.pause(); assertEquals(HEARD, lib.place(ep(2).id)); p.seek(30_000); assertEquals(30_000L, lib.place(ep(2).id))
+        assertTrue(Track("abcdefghijk", "x", album = Ref("Show", "MPSPabc")).episode); assertFalse(Track("abcdefghijk", "x", album = Ref("Record", "MPREabc")).episode) }
 }

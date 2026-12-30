@@ -2,6 +2,18 @@
 
 What is new in each version of Phazr, the newest first. The app reads this file: when it offers an update, it shows everything from the version you have up to the new one.
 
+## 1.10.0 (2026-12-30)
+
+### New
+- Phazr in your language: Spanish, French, German and Portuguese, besides English. Settings, then Language
+- A Quick Settings tile to play and pause from the notification shade
+- Podcasts remember your place. Episodes show how much is left, or that you have played them
+- Playlists imported by link stay up to date: new songs are added by themselves, or with the refresh button
+- Importing the same playlist again adds only its new songs instead of making a second copy
+
+### Fixed
+- Similar songs after a search sometimes failed to arrive, so the music stopped
+
 ## 1.9.5 (2026-12-30)
 
 ### Fixed

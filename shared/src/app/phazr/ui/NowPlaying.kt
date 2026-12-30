@@ -159,7 +159,7 @@ private val fromFilm = Regex("""(?i)\s*(?:[\[(]\s*|[-–—]\s+)from\s+(?:(?:the
 private val soundtrack = Regex("""(?i)\s*[-–—:(\[]\s*(?:original\s+)?(?:(?:motion\s+picture|film|movie)\s+)?(?:soundtrack|ost)\s*[\])]?\s*(?:[-–—]\s*(?:ep|single))?\s*$""")
 
 internal fun playerCredits(t: Track): Pair<String, String?> {
-    if (t.live || t.source == Source.Archive || t.source == Source.Feed) return t.title to null
+    if (t.live || t.source == Source.Archive || t.episode) return t.title to null
     val album = t.album?.name.orEmpty().trim()
     val match = fromFilm.find(t.title)
     val movie = (match ?: fromFilm.find(album))?.groupValues?.get(1)?.trim()
@@ -207,7 +207,7 @@ internal fun soundtrackCard(film: String, results: Results): Card? =
 private fun Credit(kind: String, name: String, big: Boolean, action: () -> Unit) {
     val movie = kind == "Movie"
     Box(Modifier.widthIn(max = if (big) 300.dp else 230.dp).tap(RoundedCornerShape(8.dp), label = "Open $kind, $name", onClick = action).heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) {
-        T(name, Type.item.copy(fontWeight = if (kind == "Artist") FontWeight.Medium else FontWeight.Normal, fontSize = if (big) 17.sp else 16.sp), color = Color.White.copy(if (kind == "Artist" || movie) .88f else .70f)) }
+        N(name, Type.item.copy(fontWeight = if (kind == "Artist") FontWeight.Medium else FontWeight.Normal, fontSize = if (big) 17.sp else 16.sp), color = Color.White.copy(if (kind == "Artist" || movie) .88f else .70f)) }
 }
 
 @Composable
@@ -233,7 +233,7 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
         fun collection(movie: Boolean) {
             val id = album?.id
             if (album != null && !id.isNullOrBlank() && (!movie || album.name.replace(soundtrack, "").trim().equals(film, true))) {
-                val kind = if (x.source == Source.Archive) Kind.Concert else if (x.source == Source.Feed) Kind.Podcast else Kind.Album
+                val kind = if (x.source == Source.Archive) Kind.Concert else if (x.episode) Kind.Podcast else Kind.Album
                 nav.go(Page.Opened(Card(kind, if (x.source == Source.Server) "server:$id" else id, album.name, art = x.art)))
             } else if (movie && film != null) {
                 if (finding) return
@@ -256,7 +256,7 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
         }
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-            T(title, if (big) Type.title.copy(fontSize = 30.sp, lineHeight = 34.sp) else Type.title.copy(fontSize = 24.sp, lineHeight = 29.sp),
+            N(title, if (big) Type.title.copy(fontSize = 30.sp, lineHeight = 34.sp) else Type.title.copy(fontSize = 24.sp, lineHeight = 29.sp),
                 modifier = Modifier.weight(1f).basicMarquee(iterations = if (LocalStill.current) 0 else 2))
                 
             }
@@ -305,7 +305,7 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
                     items(ly.lines.size) { i -> val line = ly.lines[i]; val far = if (at < 0) 0 else abs(i - at); val on = i == at || !ly.synced
                         val a = animateFloatAsState(if (!ly.synced) 0.95f else if (on) 1f else (0.73f - far * 0.055f).coerceAtLeast(0.48f), tween(380), label = "a"); val z = animateFloatAsState(if (on) 1f else 0.95f, spring(dampingRatio = 0.75f, stiffness = 200f), label = "z")
                         Box(Modifier.fillMaxWidth().padding(horizontal = (pad - 10.dp).coerceAtLeast(0.dp)).then(if (tv) Modifier.onFocusChanged { if (it.isFocused) hands = System.currentTimeMillis() } else Modifier).then(if (ly.synced) Modifier.tap(RoundedCornerShape(16.dp), sink = 0.97f) { hands = 0; app.player.seek((line.start - off).coerceAtLeast(0)); app.player.resume() } else if (tv && line.text.isNotEmpty()) Modifier.tap(RoundedCornerShape(16.dp), sink = 1f, role = null) { } else Modifier).padding(horizontal = 10.dp, vertical = if (ly.synced) (zoom * 0.23f).dp else 3.dp).graphicsLayer { alpha = a.value; scaleX = z.value; scaleY = z.value; transformOrigin = TransformOrigin(0f, 0.5f) }) {
-                            if (line.text.isEmpty()) { if (ly.synced) T(if (on) "•  •  •" else "", Type.title.copy(fontSize = (zoom * 0.7f).sp)) } else Column { LineView(line, on && ly.synced, pos, off, if (ly.synced) zoom else zoom * 0.74f); val translation = under?.lines?.getOrNull(i)?.text; if (!translation.isNullOrBlank() && translation != line.text) T(translation, Type.item.copy(fontSize = (zoom * if (ly.synced) 0.58f else 0.5f).sp, lineHeight = (zoom * 0.76f).sp), Modifier.padding(top = 3.dp), Color.White.copy(0.86f), lines = 3) } } }
+                            if (line.text.isEmpty()) { if (ly.synced) T(if (on) "•  •  •" else "", Type.title.copy(fontSize = (zoom * 0.7f).sp)) } else Column { LineView(line, on && ly.synced, pos, off, if (ly.synced) zoom else zoom * 0.74f); val translation = under?.lines?.getOrNull(i)?.text; if (!translation.isNullOrBlank() && translation != line.text) N(translation, Type.item.copy(fontSize = (zoom * if (ly.synced) 0.58f else 0.5f).sp, lineHeight = (zoom * 0.76f).sp), Modifier.padding(top = 3.dp), Color.White.copy(0.86f), lines = 3) } } }
                     item { T("Lyrics from ${ly.source}", Type.small, color = p.faint, modifier = Modifier.padding(start = pad, top = 30.dp)) } }
                 // Punjabi and Hindi in their own letters, in Latin ones, or in both.
                 if (foreign && raw != null && !plain) { val names = listOf(remember(raw) { Latin.own(raw) }, "Hinglish", "Both"); if (maxHeight > 260.dp) Segments(names, d.settings.letters.ordinal, Modifier.align(Alignment.TopCenter).padding(top = 6.dp).widthIn(max = 300.dp).fillMaxWidth(0.86f), 38.dp) { k -> app.library.settings { it.copy(letters = Letters.entries[k]) } }
@@ -361,7 +361,7 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
         val tools = @Composable { Tools(t) }
         val low = h < 640.dp; val beside = w > 420.dp && w > h * 0.92f
         // The words of the moment, under the title.
-        val line = @Composable { if (has) { val pos = rememberPosition(200); val l = (ly as Load.Done).v!!; val libraryData by app.library.data.collectAsState(); val foreign = remember(l) { Latin.reads(l) }; val now by remember(l, pos) { derivedStateOf { l.lines.lastOrNull { it.start <= pos.value + libraryData.settings.lyricsOffset + 150 }?.text.orEmpty().let { if (!foreign || libraryData.settings.letters == Letters.Own) it else Latin.of(it) } } }; Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(10.dp), sink = 0.98f, label = "Show lyrics") { nav.side = "lyrics" }, verticalAlignment = Alignment.CenterVertically) { AnimatedContent(now, Modifier.weight(1f, false), transitionSpec = { (slideInVertically { it / 2 } + fadeIn()) togetherWith (slideOutVertically { -it / 2 } + fadeOut()) }, label = "line") { T(it.ifEmpty { "♪" }, Type.item.copy(fontSize = 16.sp)) }; Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 20.dp, paint.faint) } } }
+        val line = @Composable { if (has) { val pos = rememberPosition(200); val l = (ly as Load.Done).v!!; val libraryData by app.library.data.collectAsState(); val foreign = remember(l) { Latin.reads(l) }; val now by remember(l, pos) { derivedStateOf { l.lines.lastOrNull { it.start <= pos.value + libraryData.settings.lyricsOffset + 150 }?.text.orEmpty().let { if (!foreign || libraryData.settings.letters == Letters.Own) it else Latin.of(it) } } }; Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(10.dp), sink = 0.98f, label = "Show lyrics") { nav.side = "lyrics" }, verticalAlignment = Alignment.CenterVertically) { AnimatedContent(now, Modifier.weight(1f, false), transitionSpec = { (slideInVertically { it / 2 } + fadeIn()) togetherWith (slideOutVertically { -it / 2 } + fadeOut()) }, label = "line") { N(it.ifEmpty { "♪" }, Type.item.copy(fontSize = 16.sp)) }; Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 20.dp, paint.faint) } } }
         if (bend != null && bend.level && !tv) { // Standing like a small laptop: the picture on the upper half, the hands on the lower one.
             val a = with(den) { bend.from.toDp() }.coerceIn(h * 0.3f, h * 0.7f); val gap = with(den) { (bend.to - bend.from).toDp() }
             Column { Box(Modifier.fillMaxWidth().height(a), contentAlignment = Alignment.Center) { when (nav.side) { "lyrics" -> LyricsView(t); "queue" -> QueueView(); else -> StageView(t, min((w - 40.dp).value, (a - 24.dp).value).dp) } }; Spacer(Modifier.height(gap)); Column(Modifier.weight(1f).padding(horizontal = 26.dp), Arrangement.SpaceEvenly, Alignment.CenterHorizontally) { Row(verticalAlignment = Alignment.CenterVertically) { RoundB(Icons.Rounded.KeyboardArrowDown, "Close the player", 46.dp, 30.dp, onClick = close); TitleBlock(t, false, Modifier.weight(1f).padding(horizontal = 8.dp)) }; WaveBar(plain = !tv); PlayerTransport(f, h - a < 330.dp); tools() } } }
@@ -449,7 +449,7 @@ fun TitleBlock(t: Track, big: Boolean, modifier: Modifier = Modifier) {
         Art(t, Modifier.size(48.dp).tap(RoundedCornerShape(12.dp), label = "Back to the player") { app.nav.side = "cover" }, RoundedCornerShape(12.dp), 240)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            T(t.title, Type.head.copy(fontSize = 18.sp, lineHeight = 23.sp))
+            N(t.title, Type.head.copy(fontSize = 18.sp, lineHeight = 23.sp))
             Names(t, Type.small, most = 2)
         }
         Heart(t, 48.dp)

@@ -40,7 +40,7 @@ private fun paintOf(t: CustomTheme) = paintOf(t, Color(t.accent), Color(t.second
             drawRoundRect(Brush.linearGradient(listOf(c.accent, c.second), Offset(w * .12f, h * .28f), Offset(w * .88f, h * .6f)), Offset(w * .12f, h * .28f), Size(w * .76f, h * .30f), CornerRadius(w * .09f))
             for (k in 0..1) drawRoundRect(c.panel, Offset(w * (.12f + .40f * k), h * .62f), Size(w * .36f, h * .14f), CornerRadius(w * .07f))
             drawRoundRect(c.high, Offset(w * .12f, h * .82f), Size(w * .76f, h * .10f), CornerRadius(h)); drawCircle(c.accent, h * .032f, Offset(w * .5f, h * .87f)) }
-        Spacer(Modifier.height(8.dp)); T(t.name, Type.small.copy(fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), color = if (on) p.text else p.soft)
+        Spacer(Modifier.height(8.dp)); N(t.name, Type.small.copy(fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), color = if (on) p.text else p.soft)
         T(if (own && on) "Touch to edit" else if (on) "In use" else "", Type.small.copy(fontSize = 11.5.sp), color = p.accent) } }
 
 /** Every look in one place: the user's own, Phazr's, and the plain ones that follow the cover. The card above shows what is worn now, and changes with the first touch. */
