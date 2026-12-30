@@ -4,7 +4,8 @@ A clean, premium music player for Android. Search, tap, listen.
 
 **[Download the latest version](https://github.com/entaxil/Phazr/releases/latest/download/Phazr.apk)** · [What's new](https://github.com/entaxil/Phazr/releases/latest)
 
-Phazr is a modified version of [1-wave](https://github.com/xskysharma/1-wave), reworked heavily in code and design by Entax. It was designed to be better in functionality and aesthetics. 
+Phazr is a modified version of [1-wave](https://github.com/xskysharma/1-wave), reworked heavily in code and design by Entax. 
+It was designed to be better in functionality and aesthetics. 
 
 ![Home, player, lock screen and liked songs](screenshots.png)
 
