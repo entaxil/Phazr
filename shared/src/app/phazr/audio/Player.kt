@@ -68,6 +68,8 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     private val _queue = MutableStateFlow(QueueState()); val queue: StateFlow<QueueState> = _queue
     private val _state = MutableStateFlow(PlayState()); val state: StateFlow<PlayState> = _state
     private var order: List<Track> = emptyList()
+    /** The songs that have had their turn in this queue; the next time round, made ready when the end is near; and whether [order] is the whole list. */
+    private val had = HashSet<String>(); private var round: List<Track>? = null; private var whole = false; private var thinning: Job? = null
     private var station: String? = null; private var stationSeed: String? = null
     private var loading: Job? = null; private var preparing: Job? = null; private var growing: Job? = null; private var sleeping: Job? = null
     private var prepared: Pair<String, Stream>? = null
@@ -95,7 +97,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         engine.listener = this
         engine.sound(library.data.value.sound); engine.volume(library.data.value.settings.volume)
         scope.launch { library.data.map { it.sound }.distinctUntilChanged().drop(1).collect { old -> engine.sound(old) } }
-        library.data.value.let { d -> if (d.queue.isNotEmpty()) { _queue.value = QueueState(d.queue, d.queueIndex.coerceIn(d.queue.indices), d.queueFrom, repeat = d.repeat, once = d.queueOnce); order = d.queue; resting = d.queuePosition; rest = true } }
+        library.data.value.let { d -> if (d.queue.isNotEmpty()) { _queue.value = QueueState(d.queue, d.queueIndex.coerceIn(d.queue.indices), d.queueFrom, shuffled = d.queueShuffled, repeat = d.repeat, once = d.queueOnce); order = d.queue; d.queue.take(d.queueIndex + 1).mapTo(had) { it.id }; resting = d.queuePosition; rest = true } }
         // Counts what is really heard, and looks ahead.
         scope.launch { var n = 0; while (isActive) { delay(1000)
             // A short underrun may end between engine notifications. Reconcile the
@@ -121,17 +123,17 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     fun play(tracks: List<Track>, at: Int = 0, from: String = "", shuffle: Boolean = false, station: String? = null, once: Boolean = false) {
         if (tracks.isEmpty()) return
         this.station = station; stationSeed = null; growing?.cancel()
-        order = tracks
-        val list = if (shuffle) { val f = tracks.getOrNull(at).takeIf { at > 0 }; val r = spread(tracks - setOfNotNull(f)); listOfNotNull(f) + r } else tracks
+        order = tracks; had.clear(); round = null; whole = true; thinning?.cancel()
+        val list = if (shuffle) { val f = tracks.getOrNull(at).takeIf { at > 0 }; listOfNotNull(f) + mixed(tracks - setOfNotNull(f), library.data.value.rounds[from].orEmpty()) } else tracks
         leave(); retried = null; retryPoint = 0; _queue.value = QueueState(list, if (shuffle) 0 else at.coerceIn(tracks.indices), from, shuffle, if (once) Repeat.Off else _queue.value.repeat, once)
-        start(0)
+        start(0); if (shuffle) thin()
     }
     /** One song, and a station of songs like it behind. */
     fun playRadio(t: Track, from: String = "Station") {
         play(listOf(t), 0, from); if (t.source == Source.YouTube) grow()
     }
     private fun start(at: Long, play: Boolean = true) {
-        val t = _queue.value.current ?: return; val ms = if (t.live) 0L else at
+        val t = _queue.value.current ?: return; val ms = if (t.live) 0L else at; mark(t)
         reviving?.cancel(); reviving = null; generation++; stalled = 0; lastPosition = -1L; rest = false; coming = ms; heard = 0; counted = false; preparing?.cancel(); loading?.cancel()
         // The old song stops at once: the tap has an answer before the network has.
         engine.pause()
@@ -158,6 +160,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     fun next(byHand: Boolean = true) {
         val q = _queue.value; if (q.index < 0) return
         val i = when { !byHand && q.repeat == Repeat.One -> q.index; q.index < q.tracks.lastIndex -> q.index + 1; q.repeat == Repeat.All -> 0; else -> -1 }
+        if (i == 0 && q.index == q.tracks.lastIndex) again(q)
         if (i >= 0) jump(i, byHand) else if (byHand) grow { if (_queue.value.index < _queue.value.tracks.lastIndex) jump(_queue.value.index + 1) }
     }
     fun previous() { if (positionMs > 4000 && _queue.value.current?.live != true || _queue.value.index <= 0) { seek(0); resume() } else jump(_queue.value.index - 1) }
@@ -179,9 +182,23 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     fun toggleShuffle() {
         val q = _queue.value; val c = q.current ?: return
         _queue.value = if (q.shuffled) { val i = order.indexOfFirst { it.id == c.id }; if (i >= 0) q.copy(tracks = order, index = i, shuffled = false) else q.copy(shuffled = false) }
-        else { order = q.tracks; q.copy(tracks = q.tracks.take(q.index + 1) + spread(q.upNext), shuffled = true, once = false) }
-        again()
+        // Songs of the list that were passed over by starting further down belong to the mix as well.
+        else { order = q.tracks; val before = q.tracks.take(q.index).filter { it.id in had }; val rest = q.tracks.take(q.index).filter { it.id !in had } + q.upNext
+            q.copy(tracks = before + c + mixed(rest, library.data.value.rounds[q.from].orEmpty() + had), index = before.size, shuffled = true, once = false) }
+        if (_queue.value.shuffled) { mark(c); thin() } else thinning?.cancel(); again(); remember()
     }
+    /** Every song once before any comes again: first those that have not had their turn, then the others. */
+    private fun mixed(l: List<Track>, done: Set<String>): List<Track> { val (old, new) = l.partition { it.id in done }; return spread(new) + spread(old) }
+    /** The song that plays has had its turn. When all have, the list begins anew. */
+    private fun mark(t: Track) { had += t.id; val q = _queue.value; if (!q.shuffled || q.from.isEmpty() || t.live) return
+        val done = library.data.value.rounds[q.from].orEmpty() + t.id; library.round(q.from, if (whole && order.all { it.id in done }) emptySet() else done) }
+    /** The same recording under two addresses counts as one song. Looked up on the side: a long list must not hold up the first song. */
+    private fun thin() { thinning?.cancel(); val q = _queue.value; val done = library.data.value.rounds[q.from].orEmpty() + had; val (old, new) = q.upNext.partition { it.id in done }; if (new.isEmpty()) return; val have = q.tracks.take(q.index + 1) + old
+        thinning = scope.launch { val keep = withContext(Dispatchers.Default) { Twins.missing(new, have) }.mapTo(HashSet()) { it.id }; val twins = new.mapNotNullTo(HashSet()) { t -> t.id.takeIf { it !in keep } }; if (twins.isEmpty() || !_queue.value.shuffled || _queue.value.from != q.from) return@launch
+            val next = following()?.id; _queue.update { x -> x.copy(tracks = x.tracks.filterIndexed { i, t -> i <= x.index || t.id !in twins }) }; had += twins; library.round(q.from, library.data.value.rounds[q.from].orEmpty() + twins); if (following()?.id != next) again(); remember() } }
+    /** The order of the next time round: a new one when songs are mixed, and never the same song twice in a row. */
+    private fun nextRound(q: QueueState): List<Track> = if (!q.shuffled || q.tracks.size < 2) q.tracks else round ?: spread(q.tracks).let { l -> if (l[0].id == q.current?.id) l.drop(1) + l[0] else l }.also { round = it }
+    private fun again(q: QueueState) { val l = nextRound(q); round = null; had.clear(); if (l !== q.tracks) _queue.value = q.copy(tracks = l) }
     /** Shuffles, but keeps songs of one artist apart. */
     private fun spread(l: List<Track>): List<Track> {
         val left = l.shuffled().toMutableList(); val out = ArrayList<Track>(l.size)
@@ -217,8 +234,8 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     fun bring(l: List<Track>) { val q = _queue.value; if (q.index < 0 || l.isEmpty()) return; order = order + l; _queue.value = q.copy(tracks = q.tracks.take(q.index + 1) + l + q.upNext.filter { t -> l.none { it.id == t.id } }); again() }
 
     /** The next song changed: whatever was made ready no longer counts. */
-    private fun again() { preparing?.cancel(); preparing = null; prepared = null; engine.next(null); ahead() }
-    private fun following(): Track? { val q = _queue.value; return when { q.repeat == Repeat.One -> q.current; q.index < q.tracks.lastIndex -> q.tracks[q.index + 1]; q.repeat == Repeat.All -> q.tracks.firstOrNull(); else -> null } }
+    private fun again() { round = null; preparing?.cancel(); preparing = null; prepared = null; engine.next(null); ahead() }
+    private fun following(): Track? { val q = _queue.value; return when { q.repeat == Repeat.One -> q.current; q.index < q.tracks.lastIndex -> q.tracks[q.index + 1]; q.repeat == Repeat.All -> nextRound(q).firstOrNull(); else -> null } }
     /** Gets the next song ready once this one is under way. */
     private fun ahead() {
         val n = following() ?: return
@@ -267,7 +284,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         if (token != generation || coming != null || rest || prepared == null || prepared?.first != following()?.id) return@launch // the user was faster and chose for himself
         finish(); val q = _queue.value
         val i = when { q.repeat == Repeat.One -> q.index; q.index < q.tracks.lastIndex -> q.index + 1; else -> 0 }
-        _queue.value = q.copy(index = i); heard = 0; counted = false; generation++; retried = null; retryPoint = 0; stalled = 0; lastPosition = -1L
+        if (i == 0 && q.index == q.tracks.lastIndex && q.repeat != Repeat.One) again(q); _queue.update { it.copy(index = i) }; _queue.value.current?.let(::mark); heard = 0; counted = false; generation++; retried = null; retryPoint = 0; stalled = 0; lastPosition = -1L
         _state.update { it.copy(stream = prepared?.second, error = null) }; prepared = null; preparing = null; sync(); remember()
     } }
     override fun ended() { val token = generation; scope.launch {

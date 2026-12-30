@@ -207,6 +207,7 @@ class Droid(private val c: Context) : Platform, CarOptions {
     override val language: String get() = java.util.Locale.getDefault().language
     override val blurs = Build.VERSION.SDK_INT >= 31
     override val weak by lazy { BuildConfig.TV && c.getSystemService(android.app.ActivityManager::class.java)?.let { m -> m.isLowRamDevice || android.app.ActivityManager.MemoryInfo().also { m.getMemoryInfo(it) }.totalMem < 1_700_000_000L } == true }
+    override fun wallpaper(dark: Boolean) = if (Build.VERSION.SDK_INT < 31) null else if (dark) androidx.compose.material3.dynamicDarkColorScheme(activity ?: c) else androidx.compose.material3.dynamicLightColorScheme(activity ?: c)
     override val hasVoice get() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).resolveActivity(c.packageManager) != null
     override fun interFont() = Font(R.font.inter, FontWeight.Normal)
     override fun font(weight: FontWeight) = Font(when (weight.weight) { 400 -> R.font.figtree_400; 500 -> R.font.figtree_500; 600 -> R.font.figtree_600; 700 -> R.font.figtree_700; else -> R.font.figtree_800 }, weight)

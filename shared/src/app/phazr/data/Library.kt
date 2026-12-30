@@ -44,6 +44,10 @@ data class Settings(
     /** SoundCloud may help out where YouTube fails. */ val cloud: Boolean = true,
     /** Lists that are kept on the device ("liked" or a playlist), the mix of what is played most, what the user took off by hand, and what the mix brought. */
     val keepOffline: Set<String> = emptySet(), val smartDownloads: Boolean = false, val offlineSkip: Set<String> = emptySet(), val smartIds: Set<String> = emptySet(), /** Songs can be pushed aside: to play next, or to like. */ val swipe: Boolean = true,
+    /** The player: how its line is drawn, the cover's outline and size (null: as the look has it), and the buttons that are left out. */
+    val seek: Seek? = null, val coverShape: CoverShape? = null, val coverSize: CoverSize = CoverSize.Large, val playerHidden: Set<String> = PlayerParts.hidden,
+    /** The bar at the foot: the order of its tabs, those left out, their names, and whether it folds away. */
+    val navOrder: List<String> = emptyList(), val navHidden: Set<String> = NavParts.hidden, val navLabels: Boolean = true, val navFolds: Boolean = true,
     val theme: String? = Themes.SIGNATURE, val themes: List<CustomTheme> = emptyList(),
 )
 /** A sound of the user's own, under a name. */
@@ -61,7 +65,9 @@ data class LibraryData(
     val waiting: List<Track> = emptyList(),
     /** Songs that were left soon after they began: stations learn from them. */
     val passed: List<Passed> = emptyList(),
-    val masterRestore: MasterRestore? = null, val queueOnce: Boolean = false,
+    val masterRestore: MasterRestore? = null, val queueOnce: Boolean = false, val queueShuffled: Boolean = false,
+    /** Lists that are being played in random order, and which of their songs have had their turn: none comes again before all have. */
+    val rounds: Map<String, Set<String>> = emptyMap(),
     val queuedSongs: List<Track> = emptyList(),
 )
 @Serializable data class Downloaded(val track: Track, val file: String, val size: Long, val codec: String, val kbps: Int, val at: Long)
@@ -160,7 +166,8 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     fun editQueued(edit: (List<Track>) -> List<Track>) = change { d ->
         d.copy(queuedSongs = edit(d.queuedSongs))
     }
-    fun keepQueue(q: QueueState, ms: Long) { spot = ms; dirty.trySend(Unit); change { d -> val from = (q.index - 40).coerceAtLeast(0); d.copy(queue = q.tracks.drop(from).take(240), queueIndex = (q.index - from).coerceAtLeast(0), queueFrom = q.from, repeat = q.repeat, queueOnce = q.once) } }
+    fun keepQueue(q: QueueState, ms: Long) { spot = ms; dirty.trySend(Unit); change { d -> val from = (q.index - 40).coerceAtLeast(0); d.copy(queue = q.tracks.drop(from).take(640), queueIndex = (q.index - from).coerceAtLeast(0), queueFrom = q.from, repeat = q.repeat, queueOnce = q.once, queueShuffled = q.shuffled) } }
+    fun round(list: String, ids: Set<String>) { if (list.isNotEmpty()) change { d -> d.copy(rounds = (d.rounds - list).let { if (ids.isEmpty()) it else (it + (list to ids)).entries.toList().takeLast(24).associate { x -> x.key to x.value } }) } }
 
     fun played(t: Track) = change { d -> d.copy(recent = (listOf(t) + d.recent.filter { it.id != t.id }).take(200)) }
     fun listened(t: Track, seconds: Int) {

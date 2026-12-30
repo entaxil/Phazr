@@ -97,7 +97,7 @@ fun Modifier.reflectiveRim(shape: Shape, dark: Boolean): Modifier = drawWithCach
     onDrawWithContent { drawContent(); drawOutline(outline, edge, style = stroke) } }
 
 fun Modifier.glass(shape: Shape, strong: Boolean = false, lift: Dp = 0.dp): Modifier = composed {
-    val p = paint; val h = LocalHaze.current; val on = h != null && !LocalApp.current.light && LocalApp.current.platform.blurs && LocalForm.current != Form.Tv && LocalApp.current.library.data.collectAsState().value.settings.glass
+    val p = paint; if (p.solid) return@composed clip(shape).background(p.panel); val h = LocalHaze.current; val on = h != null && !LocalApp.current.light && LocalApp.current.platform.blurs && LocalForm.current != Form.Tv && LocalApp.current.library.data.collectAsState().value.settings.glass
     val tint = if (p.pure) Color(0xFF16171B) else if (p.dark) lerp(lerp(p.ground, Color.White, 0.07f), p.glow, 0.03f) else lerp(Color.White, p.glow, 0.02f)
     val a = if (p.pure) (if (strong) 0.62f else 0.46f) else if (p.dark) (if (strong) 0.70f else 0.49f) else if (strong) 0.68f else 0.48f
     // Richer first, then a ceiling (dark) or a floor (light) for the brightness, then the tint. Greys stay grey, and it is one pass on the chip.
@@ -122,8 +122,8 @@ fun RoundB(i: ImageVector, label: String, size: Dp = 44.dp, icon: Dp = size * 0.
 @Composable
 fun Pill(text: String, icon: ImageVector? = null, filled: Boolean = false, big: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val p = paint; val sh = CircleShape
-    Row(modifier.height(if (big) 48.dp else 38.dp).tap(sh, out = filled, onClick = onClick).clip(sh).then(if (filled) Modifier.background(p.text) else Modifier.background(p.high.part(0.9f)).border(1.dp, p.line, sh)).padding(horizontal = if (big) 22.dp else 15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        val c = if (filled) p.ground else p.text
+    Row(modifier.height(if (big) 48.dp else 38.dp).tap(sh, out = filled, onClick = onClick).clip(sh).then(if (p.solid) Modifier.background(if (filled) p.accent else p.tonal) else if (filled) Modifier.background(p.text) else Modifier.background(p.high.part(0.9f)).border(1.dp, p.line, sh)).padding(horizontal = if (big) 22.dp else 15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        val c = if (p.solid) (if (filled) p.onAccent else p.onTonal) else if (filled) p.ground else p.text
         if (icon != null) { Ic(icon, if (big) 22.dp else 18.dp, c); if (text.isNotEmpty()) Spacer(Modifier.width(8.dp)) }
         if (text.isNotEmpty()) T(text, Type.item.copy(fontSize = if (big) 15.sp else 13.5.sp), color = c, modifier = Modifier.weight(1f, false))
     }
@@ -250,7 +250,7 @@ fun Slide(value: Float, range: ClosedFloatingPointRange<Float>, label: String, m
         drawRoundRect(p.text.copy(0.16f), Offset(0f, y - h / 2), Size(size.width, h), CornerRadius(h)); val a = x(middle ?: range.start); val b = x(value)
         drawRoundRect(p.accent, Offset(min(a, b), y - h / 2), Size(abs(b - a), h), CornerRadius(h)); val k = h * 0.95f + 2.dp.toPx(); val at = Offset(b.coerceIn(k, (size.width - k).coerceAtLeast(k)), y); drawCircle(Color.Black.copy(0.14f), k + 1.dp.toPx(), at + Offset(0f, 1.dp.toPx())); drawCircle(Color.White, k, at)
     } }
-@Composable fun Switch(on: Boolean) { val p = paint; val x by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.72f, stiffness = 700f), label = "switch"); Canvas(Modifier.size(48.dp, 28.dp)) { drawRoundRect(lerp(p.text.copy(0.2f), p.accent, x.coerceIn(0f, 1f)), cornerRadius = CornerRadius(size.height)); val r = size.height / 2 - 3.dp.toPx(); val c = Offset(size.height / 2 + (size.width - size.height) * x, size.height / 2); drawCircle(Color.Black.copy(0.16f), r + 0.5f.dp.toPx(), c + Offset(0f, 1.dp.toPx())); drawCircle(Color.White, r, c) } }
+@Composable fun Switch(on: Boolean) { val p = paint; val x by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.72f, stiffness = 700f), label = "switch"); Canvas(Modifier.size(if (p.solid) 50.dp else 48.dp, if (p.solid) 30.dp else 28.dp)) { if (p.solid) { val v = x.coerceIn(0f, 1f); val w = 2.dp.toPx(); drawRoundRect(lerp(p.high, p.accent, v), cornerRadius = CornerRadius(size.height)); drawRoundRect(lerp(p.faint, p.accent, v), Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(size.height), style = Stroke(w)); drawCircle(lerp(p.faint, p.onAccent, v), size.height * (0.26f + 0.12f * x), Offset(size.height / 2 + (size.width - size.height) * x, size.height / 2)); return@Canvas }; drawRoundRect(lerp(p.text.copy(0.2f), p.accent, x.coerceIn(0f, 1f)), cornerRadius = CornerRadius(size.height)); val r = size.height / 2 - 3.dp.toPx(); val c = Offset(size.height / 2 + (size.width - size.height) * x, size.height / 2); drawCircle(Color.Black.copy(0.16f), r + 0.5f.dp.toPx(), c + Offset(0f, 1.dp.toPx())); drawCircle(Color.White, r, c) } }
 
 @Composable fun Busy(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { val p = paint; val still = LocalStill.current; val t = if (still) remember { mutableFloatStateOf(1f) } else rememberInfiniteTransition(label = "busy").animateFloat(0f, 2 * PI.toFloat(), infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "busy")
     Canvas(Modifier.size(46.dp, 30.dp).semantics { contentDescription = "Loading" }) { val w = size.width / 9; for (i in 0..4) { val h = size.height * (0.28f + 0.72f * ((sin(t.value + i * 0.8f) + 1) / 2)); drawRoundRect(p.warm, Offset(i * 2 * w, (size.height - h) / 2), Size(w, h), CornerRadius(w / 2)) } } }
@@ -274,7 +274,7 @@ fun Modifier.once(by: Int, light: DrawScope.() -> Unit): Modifier = composed { v
     CanvasDrawScope().draw(Density(density / by, fontScale), layoutDirection, androidx.compose.ui.graphics.Canvas(b), Size(w.toFloat(), h.toFloat())) { light() }; val pic = home.settled(b); val to = IntSize(size.width.roundToInt(), size.height.roundToInt()); onDrawBehind { drawImage(pic, dstSize = to, filterQuality = FilterQuality.Low) } } }
 
 /** A calm ground with one large soft disc of the song's colour. It stands still: what never moves costs nothing, and the glass above stays quick. */
-@Composable fun Aurora(modifier: Modifier = Modifier, strength: Float = 1f, disc: Offset? = null) { val p = paint; if (p.pure) { Box(modifier.fillMaxSize().background(Color.Black)); return }; val at = disc ?: if (LocalWide.current) Offset(0.16f, 0.30f) else Offset(1.0f, 0.04f)
+@Composable fun Aurora(modifier: Modifier = Modifier, strength: Float = 1f, disc: Offset? = null) { val p = paint; if (p.pure || p.solid) { Box(modifier.fillMaxSize().background(p.ground)); return }; val at = disc ?: if (LocalWide.current) Offset(0.16f, 0.30f) else Offset(1.0f, 0.04f)
     val light: DrawScope.() -> Unit = { drawRect(p.ground); drawRect(Brush.verticalGradient(listOf(Color.White.copy(if (p.dark) 0.025f else 0.35f), Color.Transparent, Color.Black.copy(if (p.dark) 0.12f else 0.045f))))
         val r = (if (size.width > size.height) size.height * 0.62f else size.width * 0.80f); val a = (if (p.dark) 0.15f else 0.20f) * strength; val c = Offset(at.x * size.width, at.y * size.height)
         drawCircle(Brush.radialGradient(0f to p.glow.copy(a), 0.45f to p.glow.copy(a * 0.72f), 0.75f to lerp(p.glow, p.second, 0.5f).copy(a * 0.25f), 1f to p.second.copy(0f), center = c, radius = r), r, c)
@@ -286,5 +286,6 @@ fun Modifier.once(by: Int, light: DrawScope.() -> Unit): Modifier = composed { v
 @Composable
 internal fun Modifier.raisedCard(shape: Shape): Modifier {
     val p = paint
+    if (p.solid) return clip(shape).background(p.panel)
     return clip(shape).background(lerp(p.panel, p.text, if (p.dark) .025f else 0f)).border(1.dp, p.text.copy(if (p.dark) .07f else .08f), shape)
 }

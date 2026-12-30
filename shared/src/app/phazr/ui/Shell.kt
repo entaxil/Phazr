@@ -157,6 +157,12 @@ private fun Pages(app: Phazr, modifier: Modifier = Modifier) {
 
 private class Tab(val page: Page, val name: String, val icon: ImageVector)
 private val tabs = listOf(Tab(Page.Home, "Home", Icons.Rounded.Home), Tab(Page.Explore, "Explore", Icons.Rounded.Explore), Tab(Page.Mine, "Library", Icons.Rounded.LibraryMusic))
+/** The search is no page: it lies over all of them. */
+private val Seeker = Tab(Page.Licences, "Search", Icons.Rounded.Search)
+/** The tabs as the user has set them, the search among them. [wide]: where there is room and nothing was changed, everything has its place. */
+@Composable private fun barOf(app: Phazr, wide: Boolean = false): List<Tab> { val s = app.library.data.collectAsState().value.settings; val order = s.navOrder; val hidden = s.navHidden
+    return remember(order, hidden, wide) { val all = mapOf("home" to tabs[0], "explore" to tabs[1], "library" to tabs[2], "search" to Seeker, "downloads" to Tab(Page.Mine2("downloads"), "Downloads", Icons.Rounded.Download), "radio" to Tab(Page.RadioPage, "Radio", Icons.Rounded.Radio), "studio" to Tab(Page.Studio, "Studio", Icons.Rounded.Tune), "settings" to Tab(Page.SettingsPage, "Settings", Icons.Rounded.Settings))
+        if (wide && !NavParts.own(s)) listOf("home", "explore", "library", "radio", "studio", "settings", "search").map { all.getValue(it) } else NavParts.shown(s).map { all.getValue(it) } } }
 
 /** How far the floating bar is drawn together: it follows the hand while a page is scrolled and settles on one side when it rests. */
 private class Fold(private val reach: Float, private val fixed: Boolean = false) : NestedScrollConnection { var goal by mutableFloatStateOf(0f); var down = false
@@ -166,7 +172,7 @@ private class Fold(private val reach: Float, private val fixed: Boolean = false)
 private const val EDGE = 0.15f
 @Composable private fun rememberFold(app: Phazr): Fold { val den = LocalDensity.current; val desk = LocalForm.current == Form.Desk
     // In a window there is room for everything, and a wheel goes to and fro in small steps: there the bar stands still, and with it the glass.
-    val f = remember(den, desk) { Fold(with(den) { 84.dp.toPx() }, desk) }; LaunchedEffect(app.nav.current.key, app.nav.rise) { f.goal = 0f }
+    val stays = desk || !app.library.data.collectAsState().value.settings.navFolds; val f = remember(den, stays) { Fold(with(den) { 84.dp.toPx() }, stays) }; LaunchedEffect(app.nav.current.key, app.nav.rise) { f.goal = 0f }
     LaunchedEffect(f) { snapshotFlow { f.goal }.collectLatest { if (it > 0f && it < 1f) { delay(150); if (f.down && it > EDGE) f.goal = 1f else if (!f.down && it < 1 - EDGE) f.goal = 0f } } }; return f }
 
 /** One hand, one pane of glass. While the page is read the bars draw together into a single line; on small screens they always are. */
@@ -174,15 +180,15 @@ private const val EDGE = 0.15f
 private fun PhoneShell(app: Phazr) {
     val haze = LocalHaze.current!!; val q by app.player.queue.collectAsState(); val foot = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(); val head = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(); val p = paint; val low = LocalLow.current
     val typing = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 100.dp; val song = q.current != null; val fold = rememberFold(app)
-    val dock = !low
+    val dock = !low; val bar = barOf(app); val roots = bar.filter { it.page in Tabs }
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().hazeSource(haze)) { Aurora(); CompositionLocalProvider(LocalHead provides head, LocalFoot provides foot + if (low) 74.dp else if (song) DOCK_SONG + DOCK_TABS else DOCK_TABS) { Pages(app, Modifier.nestedScroll(fold).sweep { w -> val nav = app.nav; if (nav.stack.size > 1) { if (w < 0) nav.back() else false } else { val i = tabs.indexOfFirst { it.page == nav.tab } + w; if (i in tabs.indices) { nav.go(tabs[i].page); true } else false } }) }
+        Box(Modifier.fillMaxSize().hazeSource(haze)) { Aurora(); CompositionLocalProvider(LocalHead provides head, LocalFoot provides foot + if (low) 74.dp else if (song) DOCK_SONG + DOCK_TABS else DOCK_TABS) { Pages(app, Modifier.nestedScroll(fold).sweep { w -> val nav = app.nav; if (nav.stack.size > 1) { if (w < 0) nav.back() else false } else { val i = roots.indexOfFirst { it.page == nav.tab } + w; if (i in roots.indices) { nav.go(roots[i].page); true } else false } }) }
             // Whatever runs under the clock melts away before it gets there.
             val bare by animateFloatAsState(if (app.nav.bare || !app.nav.under) 0f else 1f, tween(180), label = "bare"); Box(Modifier.fillMaxWidth().height(head + 16.dp).graphicsLayer { alpha = bare }.background(Brush.verticalGradient(0f to p.ground.copy(0.97f), 0.62f to p.ground.copy(0.90f), 1f to p.ground.copy(0f)))) }
         AnimatedVisibility(!typing, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
             if (app.pick.on) PickBar(app, foot)
-            else if (dock) DockBar(app, fold, tabs, foot) { MiniPlayer(app, false, dock = true) }
-            else Shade(Modifier.padding(horizontal = 14.dp).padding(bottom = foot + 8.dp, top = 26.dp)) { FootBar(app, fold, tabs, 60.dp, 60.dp, 620.dp, flat = false, held = song) { _, one -> MiniPlayer(app, one) } }
+            else if (dock) DockBar(app, fold, bar, foot) { MiniPlayer(app, false, dock = true) }
+            else Shade(Modifier.padding(horizontal = 14.dp).padding(bottom = foot + 8.dp, top = 26.dp)) { FootBar(app, fold, bar - Seeker, 60.dp, 60.dp, 620.dp, flat = false, held = song) { _, one -> MiniPlayer(app, one) } }
         }
     }
 }
@@ -194,19 +200,19 @@ private val DOCK_TABS = 60.dp
 /** The song and the pages on one pane at the foot of the screen. While a page is scrolled the pages fold away and leave the song; at rest, or on the way up, they are back. */
 @Composable
 private fun DockBar(app: Phazr, fold: Fold, l: List<Tab>, foot: Dp, most: Dp = 620.dp, tall: Dp = DOCK_SONG, /** The player stands beside the page already. */ aside: Boolean = false, player: @Composable () -> Unit) {
-    val menu = LocalMenu.current; val song = !aside && app.player.queue.collectAsState().value.current != null; val still = LocalStill.current; val p = paint; val sh = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+    val menu = LocalMenu.current; val song = !aside && app.player.queue.collectAsState().value.current != null; val still = LocalStill.current; val p = paint; val sh: Shape = if (p.solid) RectangleShape else RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp); val names = app.library.data.collectAsState().value.settings.navLabels; val many = l.size > 5
     val m = animateFloatAsState(if (song) fold.drawn else 0f, if (still) snap() else spring(0.9f, 460f), label = "dock")
     val searches = { menu(Menu.Quick("Search", acts = listOfNotNull(if (app.platform.hasVoice) QuickAct(Icons.Rounded.Mic, "Speak") { app.platform.listen { w -> app.nav.ask = w; app.nav.spot = true } } else null) + app.library.data.value.searches.take(4).map { w -> QuickAct(Icons.Rounded.History, w) { app.nav.ask = w; app.nav.spot = true } } + QuickAct(Icons.Rounded.Download, "Downloads") { app.nav.go(Page.Mine2("downloads")) })) }
-    val page = app.nav.current.page; val apart = page == Page.SettingsPage || page == Page.About || page == Page.Accounts || page == Page.Licences || page == Page.HomeEdit || page is Page.ThemeEdit
-    val at = l.indexOfFirst { it.page == page }.let { if (it >= 0 || apart) it else l.indexOfFirst { t -> t.page == app.nav.tab } }
+    val page = app.nav.current.page; val apart = page == Page.SettingsPage || page == Page.About || page == Page.Accounts || page == Page.Licences || page == Page.HomeEdit || page == Page.PlayerEdit || page == Page.BarEdit || page is Page.ThemeEdit
+    val at = l.indexOfFirst { it !== Seeker && it.page == page }.let { if (it >= 0 || apart) it else l.indexOfFirst { t -> t.page == app.nav.tab } }
     Column(Modifier.fillMaxWidth().glass(sh, strong = true, lift = 10.dp).pointerInput(Unit) { detectTapGestures { } }.padding(bottom = foot), horizontalAlignment = Alignment.CenterHorizontally) {
         AnimatedVisibility(song, enter = expandVertically(spring(0.9f, 400f)) + fadeIn(), exit = shrinkVertically(spring(1f, 500f)) + fadeOut()) { Box(Modifier.widthIn(max = most).fillMaxWidth().height(tall)) { player() } }
-        @Composable fun RowScope.key(name: String, icon: ImageVector, on: Boolean, hold: () -> Unit, go: () -> Unit) { val lit by animateFloatAsState(if (on) 1f else 0f, if (still) snap() else tween(200), label = "tab"); val c = lerp(p.soft, p.accent, lit)
+        @Composable fun RowScope.key(name: String, icon: ImageVector, on: Boolean, hold: (() -> Unit)?, go: () -> Unit) { val lit by animateFloatAsState(if (on) 1f else 0f, if (still) snap() else tween(200), label = "tab"); val c = lerp(p.soft, if (p.solid) p.onTonal else p.accent, lit)
             Column(Modifier.weight(1f).fillMaxHeight().tap(RoundedCornerShape(16.dp), sink = 0.94f, role = Role.Tab, label = name, hold = hold) { app.platform.tick(); go() }.semantics(true) { selected = on; contentDescription = name }, Arrangement.Center, Alignment.CenterHorizontally) {
-                Box(Modifier.size(56.dp, 30.dp).drawBehind { if (lit > 0.01f) drawRoundRect(p.accent.copy(0.16f * lit), Offset(size.width * 0.5f * (1 - lit), 0f), Size(size.width * lit, size.height), CornerRadius(size.height / 2)) }, contentAlignment = Alignment.Center) { Ic(icon, 23.dp, c) }
-                T(name, Type.tag.copy(letterSpacing = 0.sp, fontSize = 11.5.sp, lineHeight = 15.sp), color = if (on) p.text else p.soft) } }
+                Box(Modifier.size(if (many) 48.dp else if (p.solid) 60.dp else 56.dp, if (names) 30.dp else 36.dp).drawBehind { if (lit > 0.01f) drawRoundRect(if (p.solid) p.tonal.copy(lit) else p.accent.copy(0.16f * lit), Offset(size.width * 0.5f * (1 - lit), 0f), Size(size.width * lit, size.height), CornerRadius(size.height / 2)) }, contentAlignment = Alignment.Center) { Ic(icon, if (names) 23.dp else 26.dp, c) }
+                if (names) T(name, Type.tag.copy(letterSpacing = 0.sp, fontSize = if (many) 10.5.sp else 11.5.sp, lineHeight = 15.sp), color = if (on) p.text else p.soft) } }
         Layout({ Row(Modifier.widthIn(max = most).fillMaxWidth().height(DOCK_TABS).padding(horizontal = 8.dp).graphicsLayer { alpha = (1f - m.value * 1.6f).coerceIn(0f, 1f) }) {
-            l.forEachIndexed { i, t -> key(t.name, t.icon, i == at, { if (i < 3) menu(more(app, i, menu)) }) { app.nav.go(t.page) } }; key("Search", Icons.Rounded.Search, false, searches) { app.nav.spot = true } } }, Modifier.clipToBounds()) { parts, c ->
+            l.forEachIndexed { i, t -> if (t === Seeker) key("Search", Icons.Rounded.Search, false, searches) { app.nav.spot = true } else key(t.name, t.icon, i == at, more(app, t.page, menu)?.let { x -> { menu(x()) } }) { app.nav.go(t.page) } } } }, Modifier.clipToBounds()) { parts, c ->
             val x = parts[0].measure(c.copy(minHeight = 0)); layout(x.width, (x.height * (1f - m.value.coerceIn(0f, 1f))).roundToInt()) { x.place(0, 0) } } } }
 
 /** The bar at the foot of every app: a pill of pages, the song, and the search as a button of its own beside them. While a page is scrolled the pages draw together into one button and the song takes the room.
@@ -230,9 +236,9 @@ private fun FootBar(app: Phazr, fold: Fold, l: List<Tab>, tall: Dp, less: Dp, mo
 }
 /** The tabs; the lit field slides between them. Drawn together, only the present one is left, and a touch opens them again. */
 @Composable
-private fun TabBar(app: Phazr, m: State<Float>, l: List<Tab>, names: Boolean, open: () -> Unit) { val p = paint; val menu = LocalMenu.current; val apart = app.nav.current.page.let { it == Page.SettingsPage || it == Page.About || it == Page.Accounts || it == Page.Licences || it == Page.HomeEdit || it is Page.ThemeEdit }; val at = l.indexOfFirst { it.page == app.nav.current.page }.let { if (it >= 0 || apart) it else l.indexOfFirst { t -> t.page == app.nav.tab } }; val closed by remember(m) { derivedStateOf { m.value > 0.5f } }; val low = LocalLow.current
+private fun TabBar(app: Phazr, m: State<Float>, l: List<Tab>, names: Boolean, open: () -> Unit) { val p = paint; val menu = LocalMenu.current; val apart = app.nav.current.page.let { it == Page.SettingsPage || it == Page.About || it == Page.Accounts || it == Page.Licences || it == Page.HomeEdit || it == Page.PlayerEdit || it == Page.BarEdit || it is Page.ThemeEdit }; val at = l.indexOfFirst { it.page == app.nav.current.page }.let { if (it >= 0 || apart) it else l.indexOfFirst { t -> t.page == app.nav.tab } }; val closed by remember(m) { derivedStateOf { m.value > 0.5f } }; val low = LocalLow.current
     Box(Modifier.fillMaxSize().glass(CircleShape, lift = 12.dp)) {
-        if (!closed) Glider(l.size, at, Modifier.fillMaxSize().graphicsLayer { alpha = (1 - m.value * 2f).coerceIn(0f, 1f) }.padding(5.dp), name = { l[it].name }, onPick = { app.nav.go(l[it].page) }, onHold = { i -> if (i < 3) menu(more(app, i, menu)) }) { i, c -> Column(horizontalAlignment = Alignment.CenterHorizontally) { val size = if (names) 23.dp else 26.dp; Sign(l[i].page == Page.SettingsPage, i == at, size, c) { Ic(l[i].icon, size, c) }; if (names) Spacer(Modifier.height(2.dp)); if (names) T(l[i].name, Type.tag.copy(letterSpacing = 0.sp), color = c) } }
+        if (!closed) Glider(l.size, at, Modifier.fillMaxSize().graphicsLayer { alpha = (1 - m.value * 2f).coerceIn(0f, 1f) }.padding(5.dp), name = { l[it].name }, onPick = { app.nav.go(l[it].page) }, onHold = { i -> more(app, l[i].page, menu)?.let { x -> menu(x()) } }) { i, c -> Column(horizontalAlignment = Alignment.CenterHorizontally) { val size = if (names) 23.dp else 26.dp; Sign(l[i].page == Page.SettingsPage, i == at, size, c) { Ic(l[i].icon, size, c) }; if (names) Spacer(Modifier.height(2.dp)); if (names) T(l[i].name, Type.tag.copy(letterSpacing = 0.sp), color = c) } }
         else Box(Modifier.fillMaxSize().graphicsLayer { alpha = (m.value * 2f - 1f).coerceIn(0f, 1f) }.pointerInput(Unit) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(); if (e.type == PointerEventType.Enter && e.changes.first().type == PointerType.Mouse) open() } } }.tap(CircleShape, sink = 0.9f, label = "Pages") { app.platform.tick()
             if (low || app.nav.current.page == Page.SettingsPage) {
                 // When there is room for only one button, show every destination.
@@ -243,6 +249,7 @@ private fun TabBar(app: Phazr, m: State<Float>, l: List<Tab>, names: Boolean, op
                 }))
             } else open() }, contentAlignment = Alignment.Center) { Sign(l.getOrNull(at)?.page == Page.SettingsPage, true, 26.dp, p.accent) { Ic((l.getOrNull(at) ?: l[0]).icon, 26.dp, p.accent) } } } }
 /** What a longer press on a tab offers. */
+private fun more(app: Phazr, page: Page, menu: (Menu?) -> Unit): (() -> Menu)? = Tabs.indexOf(page).takeIf { it >= 0 }?.let { i -> { more(app, i, menu) } }
 private fun more(app: Phazr, i: Int, menu: (Menu?) -> Unit): Menu { val d = app.library.data.value; fun go(p: Page): () -> Unit = { app.nav.go(p) }
     return when (i) { 0 -> Menu.Quick("Start something", acts = listOfNotNull(if (d.recent.isEmpty() && app.player.queue.value.current == null) null else QuickAct(Icons.Rounded.PlayArrow, "Resume playback") { app.continueListening() }, if (d.liked.isEmpty()) null else QuickAct(Icons.Rounded.Shuffle, "Shuffle liked songs", songs(d.liked.size)) { app.player.play(d.liked, 0, "Liked songs", shuffle = true) }, if (d.downloads.isEmpty()) null else QuickAct(Icons.Rounded.Download, "Shuffle downloads", "Plays without a network") { app.player.play(d.downloads.values.map { it.track }, 0, "Downloads", shuffle = true) }, QuickAct(Icons.Rounded.Insights, "In numbers", null, go = go(Page.Rotation))))
         1 -> Menu.Quick("Explore", acts = listOf(QuickAct(Icons.Rounded.Radio, "Radio", "Live from everywhere", go = go(Page.RadioPage)), QuickAct(Icons.Rounded.Stadium, "Lossless concerts", "Whole shows in FLAC", go = go(Page.ConcertsPage)), QuickAct(Icons.Rounded.Search, "Search") { app.nav.spot = true }))
@@ -270,7 +277,7 @@ private fun MiniPlayer(app: Phazr, small: Boolean, dock: Boolean = false) {
                 // The song's way round its own picture; on the dock a line over the whole width says it.
                 if (dock) Art(t, Modifier.size(46.dp).origin(true), RoundedCornerShape(10.dp), 320, if (t.live) Icons.Rounded.Radio else Icons.Rounded.MusicNote) else Box(Modifier.size(if (small) 50.dp else 54.dp).drawBehind { val w = 2.5.dp.toPx(); val v = if (dur > 0) (pos.value.toFloat() / dur).coerceIn(0f, 1f) else 0f; val o = Offset(w / 2, w / 2); val z = Size(size.width - w, size.height - w); drawArc(p.text.copy(0.14f), 0f, 360f, false, o, z, style = Stroke(w)); drawArc(p.accent, -90f, 360f * v, false, o, z, style = Stroke(w, cap = StrokeCap.Round)) }, contentAlignment = Alignment.Center) { Art(t, Modifier.size(if (small) 42.dp else 46.dp).origin(true), CircleShape, 320, if (t.live) Icons.Rounded.Radio else Icons.Rounded.MusicNote) }
                 Spacer(Modifier.width(if (dock) 13.dp else 11.dp)); Column { T(t.title, Type.item.copy(fontSize = if (small || dock) 16.sp else 17.sp)); val e = s.error; if (e != null) T(e, Type.small, color = p.accent) else T(t.artist, Type.small, color = paint.soft) } }
-            if (!small) Heart(t, 42.dp); PlayPause(42.dp, Color.Transparent, p.text); if (!small) RoundB(Icons.Rounded.SkipNext, "Next", 42.dp, 27.dp) { app.player.next() }
+            val mine = app.library.data.collectAsState().value.settings; if (!small && mine.shows("mini-like")) Heart(t, 42.dp); if (!small && mine.shows("mini-previous")) RoundB(Icons.Rounded.SkipPrevious, "Previous", 42.dp, 27.dp) { app.player.previous() }; PlayPause(42.dp, Color.Transparent, p.text); if (!small && mine.shows("mini-next")) RoundB(Icons.Rounded.SkipNext, "Next", 42.dp, 27.dp) { app.player.next() }
         }
         if (dock && !t.live) Canvas(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 14.dp).height(2.dp)) { val r = CornerRadius(size.height); drawRoundRect(p.text.copy(0.12f), cornerRadius = r); if (dur > 0) drawRoundRect(p.accent, size = Size(size.width * (pos.value.toFloat() / dur).coerceIn(0f, 1f), size.height), cornerRadius = r) }
     }
@@ -283,7 +290,7 @@ private fun WideShell(app: Phazr) {
     val head = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(); val foot = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(); val typing = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 100.dp
     val dir = LocalLayoutDirection.current; val cut = WindowInsets.displayCutout.union(WindowInsets.navigationBars).asPaddingValues(); val l = cut.calculateLeftPadding(dir); val r = cut.calculateRightPadding(dir)
     BoxWithConstraints(Modifier.fillMaxSize()) { val side = app.nav.side.takeIf { it != "cover" }; val room = maxWidth >= 1180.dp && side != null && q.current != null; val flat = low || maxWidth >= 1180.dp; val duo = !flat && maxWidth >= 640.dp && app.platform.form == Form.Phone && q.current != null; val m = if (low) 8.dp else 14.dp; val tall = if (low) 58.dp else 78.dp
-        val list = if (low) tabs else tabs + listOf(Tab(Page.RadioPage, "Radio", Icons.Rounded.Radio), Tab(Page.Studio, "Studio", Icons.Rounded.Tune), Tab(Page.SettingsPage, "Settings", Icons.Rounded.Settings)); val lift = if (!flat) foot + DOCK_TABS + if (q.current == null || duo) 0.dp else 70.dp else foot + m + tall
+        val bar = barOf(app, !low); val list = bar - Seeker; val lift = if (!flat) foot + DOCK_TABS + if (q.current == null || duo) 0.dp else 70.dp else foot + m + tall
         Box(Modifier.fillMaxSize().hazeSource(haze)) { Aurora()
             Row(Modifier.fillMaxSize().padding(start = l, end = r)) {
                 CompositionLocalProvider(LocalHead provides head + if (low) 0.dp else 8.dp, LocalFoot provides lift) { if (duo) CompositionLocalProvider(LocalWide provides false) { Pages(app, Modifier.weight(1f).fillMaxHeight().nestedScroll(fold)) } else Pages(app, Modifier.weight(1f).fillMaxHeight().nestedScroll(fold)) }
@@ -308,8 +315,8 @@ private fun WideShell(app: Phazr) {
             } }
         val whole = maxWidth; AnimatedVisibility(!typing, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
             if (app.pick.on) PickBar(app, foot)
-            else if (!flat) DockBar(app, fold, list, foot, 820.dp, 70.dp, aside = duo) { BoxWithConstraints(Modifier.fillMaxSize()) { PlayerBar(app, maxWidth, false, dock = true) } }
-            else Shade(Modifier.padding(start = l + m, end = r + m, bottom = foot + m, top = 30.dp)) { FootBar(app, fold, list, tall, if (low) 52.dp else 66.dp, if (flat) 1560.dp else 820.dp, flat, each = if (low) 56.dp else 70.dp, names = !low) { w, _ -> PlayerBar(app, w, whole >= 1180.dp) } } } }
+            else if (!flat) DockBar(app, fold, bar, foot, 820.dp, 70.dp, aside = duo) { BoxWithConstraints(Modifier.fillMaxSize()) { PlayerBar(app, maxWidth, false, dock = true) } }
+            else Shade(Modifier.padding(start = l + m, end = r + m, bottom = foot + m, top = 30.dp)) { FootBar(app, fold, list, tall, if (low) 52.dp else 66.dp, if (flat) 1560.dp else 820.dp, flat, each = if (low) 56.dp else 70.dp, names = !low && app.library.data.collectAsState().value.settings.navLabels) { w, _ -> PlayerBar(app, w, whole >= 1180.dp) } } } }
 }
 @Composable
 private fun PlayerBar(app: Phazr, w: Dp, panel: Boolean, dock: Boolean = false) {

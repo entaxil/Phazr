@@ -44,13 +44,16 @@ private fun paintOf(t: CustomTheme) = paintOf(t, Color(t.accent), Color(t.second
         T(if (own && on) "Touch to edit" else if (on) "In use" else "", Type.small.copy(fontSize = 11.5.sp), color = p.accent) } }
 
 /** Every look in one place: the user's own, Phazr's, and the plain ones that follow the cover. The card above shows what is worn now, and changes with the first touch. */
-@Composable fun ThemeRow() { val app = LocalApp.current; val s = app.library.data.collectAsState().value.settings; val p = paint; val all = s.themes + Themes.builtIn
+@Composable fun ThemeRow() { val app = LocalApp.current; val s = app.library.data.collectAsState().value.settings; val p = paint; val all = s.themes + Themes.builtIn; val hand = LocalForm.current != Form.Tv
     Column(Modifier.padding(vertical = 14.dp)) {
-        Preview(Themes.of(s)?.name ?: listOf("Match system", "Dark", "Black", "Light")[s.look.ordinal], 16.dp); Spacer(Modifier.height(10.dp))
+        Preview(if (s.theme == Themes.MATERIAL) Themes.MATERIAL_NAME else Themes.of(s)?.name ?: listOf("Match system", "Dark", "Black", "Light")[s.look.ordinal], 16.dp); Spacer(Modifier.height(10.dp))
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             item { val sh = RoundedCornerShape(18.dp); Column(Modifier.width(96.dp).tap(sh, sink = 0.95f, label = "Make a theme") { app.nav.go(Page.ThemeEdit()) }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) { Box(Modifier.size(92.dp, 128.dp).clip(sh).background(p.text.copy(0.06f)).border(1.dp, p.line, sh), contentAlignment = Alignment.Center) { Ic(Icons.Rounded.Add, 34.dp, p.accent) }; Spacer(Modifier.height(8.dp)); T("Make your own", Type.small.copy(fontSize = 13.sp), color = p.soft) } }
+            if (hand) item { MaterialCard(s.theme == Themes.MATERIAL) { app.library.settings { it.copy(theme = Themes.MATERIAL) } } }
             items(all.size, key = { all[it].id }) { i -> val t = all[i]; val on = s.theme == t.id; val own = i < s.themes.size; ThemeCard(t, on, own) { if (on && own) app.nav.go(Page.ThemeEdit(t.id)) else app.library.settings { it.copy(theme = t.id) } } }
             items(4, key = { "plain$it" }) { n -> val i = listOf(0, 3, 1, 2)[n]; LookCard(i, listOf("Match system", "Dark", "Black", "Light")[i], s.theme == null && s.look.ordinal == i, Modifier.width(96.dp)) { app.library.settings { it.copy(look = Look.entries[i], theme = null) } } } }
+        if (s.theme == Themes.MATERIAL) Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) { Segments(listOf("System", "Light", "Dark", "Black"), listOf(0, 2, 3, 1)[s.look.ordinal], Modifier.fillMaxWidth()) { i -> app.library.settings { it.copy(look = Look.entries[listOf(0, 3, 1, 2)[i]]) } }
+            Spacer(Modifier.height(8.dp)); T(if (remember { app.platform.wallpaper(true) } != null) "The colours come from your wallpaper" else "Android 12 and newer take the colours from your wallpaper. Here they are Phazr's gold", Type.small, Modifier.padding(horizontal = 4.dp), p.soft, 3) }
         Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Themes.of(s)?.let { t -> Pill("Customise", Icons.Rounded.Edit) { app.nav.go(Page.ThemeEdit(t.id)) } }
             if (LocalForm.current != Form.Tv) Pill("Open a theme file", Icons.Rounded.FileOpen) { app.platform.pickText { x -> runCatching { Themes.read(x) }.onSuccess { t -> app.library.settings { it.copy(themes = listOf(t) + it.themes, theme = t.id) }; app.say("${t.name} added") }.onFailure { app.say(it.message ?: "This file isn't a Phazr theme") } } } } } }

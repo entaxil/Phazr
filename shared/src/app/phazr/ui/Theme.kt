@@ -54,6 +54,7 @@ val Gold = listOf(Color(0xFFFFF3C9), Color(0xFFF2CB6C), Color(0xFFD79A35), Color
 @Immutable
 data class Paint(
     val dark: Boolean, val ground: Color, val panel: Color, val high: Color, val text: Color, val soft: Color, val faint: Color, val line: Color, val accent: Color, val onAccent: Color, val glow: Color, val second: Color, /** True black: nothing behind the page is lit. */ val pure: Boolean = false, /** The names of singers. */ val name: Color = text,
+    /** Material: plain surfaces, no glass. [tonal] is the quiet colour of what is chosen, [night] the dark half of the palette. */ val solid: Boolean = false, val tonal: Color = high, val onTonal: Color = text, val night: Paint? = null,
 ) { val warm get() = Brush.linearGradient(listOf(glow, second)) }
 val LocalPaint = compositionLocalOf<Paint> { error("no paint") }
 val paint: Paint @Composable @ReadOnlyComposable get() = LocalPaint.current
@@ -162,10 +163,12 @@ fun PhazrTheme(app: Phazr, form: Form, wide: Boolean, tones: Tones?, still: Bool
     // The colours of a new song come in a few small steps and not with every picture: each step paints all that is in sight anew, and that would hold up a page that is just opening.
     var c by remember { mutableStateOf(listOf(t.glow, t.second, t.deep, t.accent)) }; val to = listOf(t.glow, t.second, t.deep, t.accent); val steps = if (still) 1 else if (form == Form.Tv) 4 else if (form == Form.Desk) 6 else 12
     LaunchedEffect(to) { if (c != to) { val from = c; if (steps > 1) delay(260); for (i in 1..steps) { val k = i / steps.toFloat(); c = List(4) { lerp(from[it], to[it], k) }; if (i < steps) delay(55) } } }; val (glow, second, deep, acc) = c
-    val black = s.look == Look.Black; val p = remember(dark, black, form, glow, second, deep, acc, theme) { if (theme != null) paintOf(theme, glow, second, acc) else paintOf(dark, black, form == Form.Tv, glow, second, deep, acc) }
-    val fonts = appTypeface(app, s.appFont)
+    val black = s.look == Look.Black; val usual = remember(dark, black, form, glow, second, deep, acc, theme) { if (theme != null) paintOf(theme, glow, second, acc) else paintOf(dark, black, form == Form.Tv, glow, second, deep, acc) }
+    val material = s.theme == Themes.MATERIAL
+    val own3 = if (material) remember(dark, black) { val at = app.platform; val n = at.wallpaper(true) ?: goldScheme(true); val c = if (dark) n else at.wallpaper(false) ?: goldScheme(false); c to paintOf(c, dark, black, paintOf(n, true, black)) } else null
+    val p = own3?.second ?: usual; val fonts = appTypeface(app, s.appFont)
     // The same object while the colours are the same: a new one would paint the whole window anew.
-    val scheme = remember(p) { (if (p.dark) darkColorScheme() else lightColorScheme()).copy(primary = p.accent, onPrimary = p.onAccent, background = p.ground, onBackground = p.text, surface = p.panel, onSurface = p.text, onSurfaceVariant = p.soft, surfaceContainer = p.panel, surfaceContainerHigh = p.high) }
+    val scheme = own3?.first ?: remember(p) { (if (p.dark) darkColorScheme() else lightColorScheme()).copy(primary = p.accent, onPrimary = p.onAccent, background = p.ground, onBackground = p.text, surface = p.panel, onSurface = p.text, onSurfaceVariant = p.soft, surfaceContainer = p.panel, surfaceContainerHigh = p.high) }
     val base = LocalDensity.current
     val zoom = large * when (form) { Form.Tv -> 0.94f; else -> 1f }
     // Material surfaces may override LocalTextStyle, including inside a sheet or dialog.
@@ -189,7 +192,7 @@ fun PhazrTheme(app: Phazr, form: Form, wide: Boolean, tones: Tones?, still: Bool
             labelSmall = baseType.labelSmall.copy(fontFamily = fonts)
         )
     }
-    CompositionLocalProvider(LocalAppFont provides fonts, LocalApp provides app, LocalForm provides form, LocalWide provides wide, LocalLow provides low, LocalPaint provides p, LocalStill provides still, LocalDeep provides s.touch3d, LocalDensity provides Density(base.density * zoom, base.fontScale)) {
+    CompositionLocalProvider(LocalAppFont provides fonts, LocalApp provides app, LocalForm provides form, LocalWide provides wide, LocalLow provides low, LocalPaint provides p, LocalStill provides still, LocalDeep provides (s.touch3d && !material), LocalDensity provides Density(base.density * zoom, base.fontScale)) {
         MaterialTheme(colorScheme = scheme, typography = type) { ProvideTextStyle(TextStyle(fontFamily = fonts, color = p.text)) { content() } }
     }
 }

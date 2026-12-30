@@ -16,6 +16,8 @@ data class CustomTheme(
 
 object Themes {
     const val SIGNATURE = "phazr-gold"
+    /** Not a set of colours but a look of its own: the phone lends the palette, [Settings.look] says how bright. */
+    const val MATERIAL = "material"; const val MATERIAL_NAME = "Material 3"
     val builtIn = listOf(
         CustomTheme(SIGNATURE, "Phazr Gold", 0xFF0A090C, 0xFF17151B, 0xFFFBF6EA, 0xFFE9BC5B, 0xFF8A5A1E),
         CustomTheme("phazr-ultraviolet", "Ultraviolet", 0xFF0B0814, 0xFF191327, 0xFFF4F0FF, 0xFFA98BFF, 0xFF4B2FD6),

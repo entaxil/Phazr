@@ -71,8 +71,8 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
     }
     private val keywords get() = when (id) {
         "Accounts" -> "login log in sign in sign out spotify youtube google account playlists sync liked"
-        "Look" -> "swipe select home sections order custom theme gold light dark black amoled color glass touch like accent effects typography typeface family figtree inter serif sans monospace"
-        "Player" -> "cover record orbit vinyl background motion lock screen floating small mini player picture in picture pip"
+        "Look" -> "swipe select home sections order custom theme material you monet wallpaper navigation bar tabs labels gold light dark black amoled color glass touch like accent effects typography typeface family figtree inter serif sans monospace"
+        "Player" -> "customise customize buttons shape size progress bar wavy shuffle repeat cover record orbit vinyl background motion lock screen floating small mini player picture in picture pip"
         "Lyrics" -> "Hinglish Hindi Punjabi Urdu script sync words notification font delay"
         "Sound" -> "buffer ahead gaps signal tunnel app volume streaming equaliser equalizer eq audio mobile data wifi wi-fi quiet night bluetooth speaker mute"
         "Car" -> "autoplay sound connection bluetooth manual mode"
@@ -116,7 +116,7 @@ private class Subject(val id: String, val name: String, val icon: ImageVector, v
 @Composable
 fun SettingsView() { val app = LocalApp.current; val d by app.library.data.collectAsState(); val s = d.settings; val p = paint; val menu = LocalMenu.current; val form = LocalForm.current; val still = LocalStill.current; fun set(f: (Settings) -> Settings) = app.library.settings(f)
     val sc = rememberCoroutineScope(); val both = LocalWide.current
-    val subjects = listOfNotNull(Subject("Look", "Appearance", Icons.Rounded.Contrast, Themes.of(s)?.name ?: Looks[s.look.ordinal]), Subject("Player", "Player", Icons.Rounded.PlayArrow, s.stage.name.let { if (it == "Vinyl") "Record" else it }), Subject("Lyrics", "Lyrics", Icons.Rounded.Lyrics), Subject("Sound", "Sound", Icons.Rounded.GraphicEq, s.quality.label),
+    val subjects = listOfNotNull(Subject("Look", "Appearance", Icons.Rounded.Contrast, if (s.theme == Themes.MATERIAL) Themes.MATERIAL_NAME else Themes.of(s)?.name ?: Looks[s.look.ordinal]), Subject("Player", "Player", Icons.Rounded.PlayArrow, s.stage.name.let { if (it == "Vinyl") "Record" else it }), Subject("Lyrics", "Lyrics", Icons.Rounded.Lyrics), Subject("Sound", "Sound", Icons.Rounded.GraphicEq, s.quality.label),
         if (form == Form.Phone) Subject("Car", "In the car", Icons.Rounded.DirectionsCar, if (app.car) "Connected" else "") else null, if (form == Form.Tv) null else Subject("Accounts", "Accounts", Icons.Rounded.Person), Subject("Music", "Music", Icons.Rounded.MusicNote, Regions.firstOrNull { it.first == (s.region ?: app.platform.country) }?.second.orEmpty()), Subject("Downloads", "Downloads", Icons.Rounded.Download, s.downloads.label),
         Subject("Network", "Network", Icons.Rounded.Dns, s.dns.label),
         Subject("Backup", "Backup and privacy", Icons.Rounded.SettingsBackupRestore), if (Updates.on) Subject("App", "Updates", Icons.Rounded.SystemUpdateAlt, app.updates.found?.let { "${it.version} is here" } ?: app.platform.version) else null)
@@ -127,7 +127,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
     @Composable fun Body(part: String) { key(part) {
             @Composable fun item(what: @Composable () -> Unit) = what()
             if (part == "Look") {
-                item { Group("Theme", "System, Light, Dark and Black take their colours from the cover") { ThemeRow() } }
+                item { Group("Theme", if (s.theme == Themes.MATERIAL) null else "System, Light, Dark and Black take their colours from the cover") { ThemeRow() } }
                 item {
                     Group("Font family", "The selected font applies immediately. Your device supplies missing characters.") {
                         Column(Modifier.fillMaxWidth().selectableGroup()) {
@@ -156,13 +156,14 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
                 if (s.theme == null) item { Group("Accent colour", if (s.accent == null) "The colours follow the cover of the song" else null) { BoxWithConstraints(Modifier.padding(horizontal = 14.dp, vertical = 14.dp)) { val n = if (maxWidth > 500.dp) 10 else 5; Column(Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) { Accents.indices.chunked(n).forEach { r -> Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { r.forEach { i -> val c = Accents[i]; val on = s.accent == c; val z by animateDpAsState(if (on) 32.dp else 40.dp, spring(0.6f, 500f), label = "dot"); val ring = c?.let { Color(it) } ?: Color(0xFFE9BC5B)
                     Box(Modifier.size(48.dp).tap(CircleShape, label = if (c == null) "From the cover" else "Colour $i") { set { it.copy(accent = c) } }.semantics { selected = on }.drawBehind { if (on) drawCircle(ring, size.minDimension / 2 - 2.5.dp.toPx(), style = Stroke(2.5.dp.toPx())) }, contentAlignment = Alignment.Center) { Box(Modifier.size(z).clip(CircleShape).background(if (c == null) Brush.sweepGradient(listOf(Color(0xFFFF7A45), Color(0xFFE0368C), Color(0xFF5B6CFF), Color(0xFF14B8A6), Color(0xFFFF7A45))) else Brush.verticalGradient(listOf(lerp(ring, Color.White, 0.18f), ring)))) } } } } } } } }
                 if (form == Form.Phone) item { Group("Songs in a list", "Hold a song to choose several at once") { Toggle("Swipe on songs", "Right to play next, left to like", s.swipe) { set { it.copy(swipe = !it.swipe) } } } }
-                item { Group("Home") { Go("Edit Home", "Choose its sections and their order", Icons.Rounded.Home) { app.nav.go(Page.HomeEdit) } } }
-                item { Group("Effects") { if (form != Form.Tv) Toggle("Frosted glass", "Bars let the page shine through", s.glass) { set { it.copy(glass = !it.glass) } }; Toggle("3D touch", if (form == Form.Tv) "What the remote is on lifts and catches the light" else "Buttons, cards and covers tilt under your touch", s.touch3d) { set { it.copy(touch3d = !it.touch3d) } }; Toggle("Animated reactions", "Show a face when you like, unlike or dislike a song", s.kiss) { set { it.copy(kiss = !it.kiss) } } } }
+                item { Group(if (form == Form.Phone) "Home and navigation" else "Home") { Go("Edit Home", "Choose its sections and their order", Icons.Rounded.Home) { app.nav.go(Page.HomeEdit) }; if (form == Form.Phone) Go("Navigation bar", "Choose its tabs, their order and labels", Icons.Rounded.Explore) { app.nav.go(Page.BarEdit) } } }
+                item { Group("Effects") { val glass = s.theme != Themes.MATERIAL; if (form != Form.Tv && glass) Toggle("Frosted glass", "Bars let the page shine through", s.glass) { set { it.copy(glass = !it.glass) } }; if (glass) Toggle("3D touch", if (form == Form.Tv) "What the remote is on lifts and catches the light" else "Buttons, cards and covers tilt under your touch", s.touch3d) { set { it.copy(touch3d = !it.touch3d) } }; Toggle("Animated reactions", "Show a face when you like, unlike or dislike a song", s.kiss) { set { it.copy(kiss = !it.kiss) } } } }
             }
             if (part == "Player") {
                 item { Group("Player") {
-                    Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) { T("Player", Type.item); T("What stands in the middle while a song plays", Type.small, color = p.soft); Spacer(Modifier.height(10.dp)); Segments(listOf("Cover", "Record", "Orbit"), s.stage.ordinal, Modifier.fillMaxWidth()) { i -> set { it.copy(stage = Stage.entries[i]) } } }
-                    if (form != Form.Tv) Toggle("Living background", "The cover's colours and a wave of sound move behind the player", s.motion) { set { it.copy(motion = !it.motion) } }
+                    if (form == Form.Phone) Go("Customise the player", "Cover, progress bar and buttons", Icons.Rounded.Edit) { app.nav.go(Page.PlayerEdit) }
+                    if (form != Form.Phone) Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) { T("Player", Type.item); T("What stands in the middle while a song plays", Type.small, color = p.soft); Spacer(Modifier.height(10.dp)); Segments(listOf("Cover", "Record", "Orbit"), s.stage.ordinal, Modifier.fillMaxWidth()) { i -> set { it.copy(stage = Stage.entries[i]) } } }
+                    if (form != Form.Tv && s.theme != Themes.MATERIAL) Toggle("Living background", "The cover's colours and a wave of sound move behind the player", s.motion) { set { it.copy(motion = !it.motion) } }
                     if (form == Form.Phone && app.platform.floats) Toggle("Small player when you leave", "A floating window appears while music plays", s.autoFloat) { set { it.copy(autoFloat = !it.autoFloat) } }
                     if (form == Form.Phone && app.platform.floats) Choice("Shape of the small player", listOf("Cover", "Wide", "Lyrics"), s.floatShape) { i -> set { it.copy(floatShape = i) } }
                 } }

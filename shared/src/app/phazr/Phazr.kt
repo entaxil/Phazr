@@ -80,6 +80,8 @@ interface Platform {
     /** The name of the file for this device in a release, or null when it updates another way. */
     fun updateFile(names: List<String>): String? = null
     fun tick() {}
+    /** The palette the system draws from the wallpaper; null where there is none. */
+    fun wallpaper(dark: Boolean): androidx.compose.material3.ColorScheme? = null
     /** The app's mark, as a picture. */
     fun badge(): androidx.compose.ui.graphics.ImageBitmap
     /** A player of its own over the lock screen: whether there is one, whether the system lets it open, and the way to that permission. */
@@ -254,7 +256,7 @@ sealed interface Page {
     data class OwnList(val id: String) : Page
     data object RadioPage : Page; data object ConcertsPage : Page; data object Studio : Page; data object Rotation : Page; data object SettingsPage : Page
     data object Licences : Page
-    data object HomeEdit : Page
+    data object HomeEdit : Page; data object PlayerEdit : Page; data object BarEdit : Page
     data object Accounts : Page
     /** Another song in the place of one that an import got wrong. */
     data class Rematch(val list: String, val wrong: Track) : Page
@@ -453,12 +455,14 @@ class Updates(private val app: Phazr) {
             val r = Net.json("https://api.github.com/repos/$REPO/releases/latest", mapOf("Accept" to "application/vnd.github+json"), tries = 2)
             val v = r["tag_name"].str.orEmpty().trimStart('v'); val names = r["assets"].list.associateBy { it["name"].str.orEmpty() }
             val f = app.platform.updateFile(names.keys.toList())?.let { names[it] }
-            if (newer(v, app.platform.version) && f != null && f["digest"].str?.startsWith("sha256:") == true) { val n = Release(v, r["body"].str.orEmpty(), f["name"].str!!, f["browser_download_url"].str!!, f["size"].long ?: 0, f["digest"].str!!.removePrefix("sha256:"))
+            if (newer(v, app.platform.version) && f != null && f["digest"].str?.startsWith("sha256:") == true) { val n = Release(v, found?.takeIf { it.version == v }?.notes ?: news(v) ?: r["body"].str.orEmpty(), f["name"].str!!, f["browser_download_url"].str!!, f["size"].long ?: 0, f["digest"].str!!.removePrefix("sha256:"))
                 if (found?.sha != n.sha) { if (job?.isActive == true) stop(); ready = null; got = 0; found = n }; if (ready?.exists() != true) ready = withContext(Dispatchers.IO) { File(dir, n.file).takeIf { it.length() == n.size && sum(it) == n.sha } }; note = null
                 if (!quiet) shown = true else { offer(); if (ready == null && app.library.data.value.settings.updateLoad && !app.platform.metered()) fetch(byHand = false) } }
             else if (!installing) { note = "You have the newest version"; found = null; ready = null; withContext(Dispatchers.IO) { dir.deleteRecursively() } }
         } catch (e: CancellationException) { throw e } catch (e: Exception) { if (!quiet) note = if ((e as? HttpError)?.code == 404) "You have the newest version" else "Couldn't look for updates: ${e.message}" }
     }
+    /** What the changelog says about everything since this version. Without it the release's own words do. */
+    private suspend fun news(v: String): String? = try { withTimeoutOrNull(6000) { Changes.between(Net.text("https://raw.githubusercontent.com/$REPO/main/CHANGELOG.md", tries = 1), app.platform.version, v) } } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
     private val dir get() = File(app.platform.cache, "update"); private var offered = ""; private var hand = false
     private fun sum(f: File): String { val md = java.security.MessageDigest.getInstance("SHA-256"); f.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val k = i.read(b); if (k < 0) break; md.update(b, 0, k) } }; return md.digest().joinToString("") { "%02x".format(it) } }
     /** Says once that there is something new, and once that it is ready; what was put aside stays aside until the next start. */
