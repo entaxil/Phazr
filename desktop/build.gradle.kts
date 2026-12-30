@@ -1,0 +1,44 @@
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.jbcompose)
+}
+
+sourceSets["main"].kotlin.srcDir("../shared/src")
+sourceSets["main"].resources.srcDir("../shared/res")
+
+tasks.withType<Test> { testLogging { showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }; maxHeapSize = "2g" }
+
+kotlin {
+    jvmToolchain(21)
+    compilerOptions { freeCompilerArgs.addAll("-opt-in=androidx.compose.material3.ExperimentalMaterial3Api", "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi") }
+}
+
+dependencies {
+    implementation(compose.desktop.currentOs)
+    implementation(libs.jb.material3)
+    // On Windows the pictures go the way Chrome takes as well: the direct one to Direct3D 12 drops parts of a rich picture on some graphics chips.
+    if (System.getProperty("os.name").startsWith("Windows")) runtimeOnly("org.jetbrains.skiko:skiko-awt-runtime-angle-windows-${if (System.getProperty("os.arch") in listOf("aarch64", "arm64")) "arm64" else "x64"}:${libs.versions.skiko.get()}")
+    implementation(libs.coil.compose)
+    implementation(libs.coil.okhttp)
+    implementation(libs.okhttp)
+    implementation(libs.okhttp.doh)
+    implementation(libs.serialization.json)
+    implementation(libs.coroutines.swing)
+    implementation(libs.newpipe.extractor)
+    implementation(libs.haze)
+    implementation(libs.jna.platform)
+    implementation(libs.dbus)
+    implementation(libs.dbus.unix)
+    testImplementation(libs.junit)
+    testImplementation(compose.desktop.uiTestJUnit4)
+}
+
+compose.desktop {
+    application {
+        mainClass = "app.phazr.MainKt"
+    }
+}
+
+tasks.register("classpath") { val c = sourceSets["main"].runtimeClasspath; dependsOn("classes"); val out = layout.buildDirectory.file("classpath.txt"); doLast { out.get().asFile.writeText(c.asPath) } }

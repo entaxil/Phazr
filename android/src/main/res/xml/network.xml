@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Many radio stations and home servers have no https. The services that carry a sign-in must have it. -->
+<network-security-config><base-config cleartextTrafficPermitted="true"><trust-anchors><certificates src="system" /></trust-anchors></base-config>
+<domain-config cleartextTrafficPermitted="false"><domain includeSubdomains="true">google.com</domain><domain includeSubdomains="true">youtube.com</domain><domain includeSubdomains="true">googlevideo.com</domain><domain includeSubdomains="true">spotify.com</domain><domain includeSubdomains="true">github.com</domain></domain-config></network-security-config>

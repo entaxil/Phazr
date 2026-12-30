@@ -1,0 +1,17 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/w_back" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_back" android:contentDescription="@null" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:padding="14dp">
+        <ImageView android:id="@+id/w_art" android:layout_width="92dp" android:layout_height="92dp" android:scaleType="centerCrop" android:src="@drawable/ic_badge" android:background="@drawable/widget_art" android:clipToOutline="true" android:contentDescription="@null" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="14dp" android:orientation="vertical">
+            <TextView android:id="@+id/w_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Phazr" android:textColor="#FFFFFF" android:textSize="17sp" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+            <TextView android:id="@+id/w_artist" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Press play" android:textColor="#C8FFFFFF" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:layout_marginStart="-10dp" android:orientation="horizontal" android:gravity="center_vertical">
+                <ImageButton android:id="@+id/w_prev" android:layout_width="44dp" android:layout_height="44dp" android:padding="8dp" android:scaleType="fitCenter" android:background="?android:attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_prev" android:contentDescription="Previous" />
+                <ImageButton android:id="@+id/w_play" android:layout_width="48dp" android:layout_height="48dp" android:padding="7dp" android:scaleType="fitCenter" android:background="?android:attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_play" android:contentDescription="Play" />
+                <ImageButton android:id="@+id/w_next" android:layout_width="44dp" android:layout_height="44dp" android:padding="8dp" android:scaleType="fitCenter" android:background="?android:attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_next" android:contentDescription="Next" />
+                <FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+                <ImageButton android:id="@+id/w_like" android:layout_width="44dp" android:layout_height="44dp" android:padding="11dp" android:scaleType="fitCenter" android:background="?android:attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_heart" android:contentDescription="Like" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

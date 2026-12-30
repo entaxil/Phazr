@@ -1,0 +1,504 @@
+package app.phazr
+
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontWeight
+import app.phazr.audio.*
+import app.phazr.data.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.withLock
+import java.io.File
+
+/** A fold across the screen ([level]) or from top to bottom, from [from] to [to]. */
+data class Fold(val level: Boolean, val from: Int, val to: Int)
+
+enum class Form { Phone, Desk, Tv }
+
+/** What only the platform itself can do. */
+interface Platform {
+    fun localFlac(path: String): String? = File(path).takeIf { it.isAbsolute && it.isFile }?.inputStream()?.use { flacDetails(it) }
+    val form: Form
+    val version: String
+    /** The device in a line, for a problem report. */ val device: String get() = System.getProperty("os.name").orEmpty() + " " + System.getProperty("os.version").orEmpty()
+    val dir: File
+    val cache: File
+    val country: String
+    val language: String
+    val hasVoice: Boolean get() = false
+    /** Whether this device can blur what lies behind a pane. */
+    val blurs: Boolean get() = true
+    /** A device with little memory, such as a television with one gigabyte. */ val weak: Boolean get() = false
+    /** A picture that will not change any more: the graphics chip may keep it, instead of being handed a new copy for every frame. */
+    fun settled(b: androidx.compose.ui.graphics.ImageBitmap) = b
+    fun font(weight: FontWeight): Font
+    fun interFont(): Font = font(FontWeight.Normal)
+    fun engine(cache: SongCache, key: (Track) -> String): Engine
+    fun metered(): Boolean = false
+    /** Whether anything can be reached right now, and keeping the device awake for a short while. */
+    val online: Boolean get() = true; fun awake(on: Boolean) {}
+    fun open(url: String)
+    fun share(title: String, text: String)
+    fun copy(text: String)
+    fun pickText(done: (String) -> Unit)
+    fun saveText(name: String, text: String, done: (Boolean) -> Unit)
+    fun pickFolder(done: (String) -> Unit) {}
+    fun listen(done: (String) -> Unit) {}
+    /** The music files on this device. */
+    suspend fun ownMusic(folders: List<String>): List<Track>
+    /** Puts a finished song where the user keeps music, with its names and picture inside; returns the place. */
+    suspend fun store(song: File, t: Track, codec: String, place: String = ""): String
+    fun remove(file: String)
+    /** Where songs can be kept: the music folder first, then cards, sticks and other drives. */
+    fun places(): List<Place> = listOf(Place("", "Music/Phazr")); fun placed(id: String): Place = places().let { l -> l.firstOrNull { it.id == id } ?: Place(id, id) }
+    /** Any other folder, chosen in the system's own window. */
+    val picksPlace: Boolean get() = false; fun pickPlace(done: (String) -> Unit) = pickFolder(done)
+    /** Shows a kept song in the system's file manager; without one, the folder. */
+    val reveals: Boolean get() = false; fun reveal(file: String?, place: String) {}
+    /** The songs on their way, for the taskbar, the dock or a notification; null when nothing is. */
+    fun loading(l: Loading?) {}; fun loaded(last: Track, count: Int) {}
+    suspend fun second(id: String): List<Stream> = emptyList()
+    /** Opens Google's own sign-in in a window; its answer goes to [Accounts.youtube]. */
+    val signsIn: Boolean get() = false; fun signInYouTube() {}
+    /** Why the full-screen player may not appear, in the user's words; null when nothing stands in its way. */
+    val lockTrouble: String? get() = null
+    /** Puts a copy of the library where it outlives the app, under [name]; older copies beyond a week of them go. False where there is no such place. */
+    suspend fun keepBackup(name: String, text: String): Boolean = false
+    /** A file of the user's choice, in a cloud as well, that every backup is also written to. */
+    val copiesBackup: Boolean get() = false; fun pickBackupCopy(done: (String) -> Unit) {}; suspend fun writeCopy(place: String, text: String): Boolean = false
+    fun secret(key: String): String?
+    fun secret(key: String, value: String?)
+    /** Installs or opens a new version that has been fetched and checked. */
+    fun install(file: File) {}
+    /** Whether the app is in sight, and what to do when a new version is ready while it is not. */
+    val front: Boolean get() = true; fun updateReady(version: String) {}
+    /** The name of the file for this device in a release, or null when it updates another way. */
+    fun updateFile(names: List<String>): String? = null
+    fun tick() {}
+    /** The app's mark, as a picture. */
+    fun badge(): androidx.compose.ui.graphics.ImageBitmap
+    /** A player of its own over the lock screen: whether there is one, whether the system lets it open, and the way to that permission. */
+    val locks: Boolean get() = false; val lockAllowed: Boolean get() = true; fun allowLock() {}
+    /** A small player that stays above other apps. */
+    val floats: Boolean get() = false
+    fun float() {}
+    /** Whether the song's picture is really there. */
+    fun hasArt(t: Track): Boolean = t.art != null
+    fun licences(): String
+    fun soft(b: coil3.request.ImageRequest.Builder): coil3.request.ImageRequest.Builder = b
+    /** Whether lossless music can go past the system's mixer to a USB DAC. */
+    val exact: Boolean get() = false
+}
+
+/** The app's parts, once per process. */
+class Phazr(val platform: Platform) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> e.printStackTrace(); Trouble.crash(e) })
+    init { Net.cacheDir = platform.cache; Trouble.open(platform.dir) }
+    /** Only what lies behind is painted more simply: from the start on a weak device, later on when pictures are seen to come too late. */ var light by mutableStateOf(platform.weak)
+    val library = Library(platform.dir, scope)
+    private var serverFor: Triple<String, String, String>? = null; private var serverNow: Server? = null
+    fun server(): Server? {
+        val s = library.data.value.settings; val p = platform.secret("server") ?: return null; if (s.serverHost.isBlank()) return null
+        val k = Triple(s.serverHost, s.serverUser, p); if (k != serverFor) { serverFor = k; serverNow = Server(s.serverHost, s.serverUser, p) }
+        return serverNow
+    }
+    // Whoever had fewer songs ahead or less room for them from an earlier version gets the new measure once; what is chosen after that stays.
+    init { if (library.data.value.settings.tuned < 1) library.settings { it.copy(tuned = 1, bufferAhead = maxOf(it.bufferAhead, 10), cacheMb = maxOf(it.cacheMb, 2048)) } }
+    val songs = SongCache(File(platform.cache, "songs"), scope) { library.data.value.settings.cacheMb.toLong() shl 20 }
+    val streams = Streams(library, songs, platform::metered, platform::second, ::server)
+    val engine = platform.engine(songs, streams::key)
+    val player = Player(engine, scope, library, streams::of)
+    val downloads = Downloads(this)
+    init { songs.renew = streams::renew; player.online = { platform.online }; player.awake = platform::awake; player.tell = ::say }
+    val buffer = Buffer(this)
+    val backups = Backups(this)
+    val accounts = Accounts(platform::secret, platform::secret, library, scope, platform::open, ::say, platform.dir, { platform.online })
+    /** The window has come in once; and it is on its way out. */
+    /** Where the cover of the player stands on the screen: the floating window grows out of it. */
+    var coverAt by mutableStateOf<IntArray?>(null)
+    var opened = false; var leaving by mutableStateOf(false)
+    val updates = Updates(this)
+    val pick = Picks(this); val along = Offline(this); val warm = Warm(this)
+    /** There is no network: lists show what will sound. */
+    var offline by mutableStateOf(false); private set
+    init { scope.launch { var gone = 0; while (true) { if (platform.front) { gone = if (platform.online) 0 else gone + 1; offline = gone >= 2 }; delay(2000) } } }
+    init { scope.launch { player.state.map { it.stream?.codec == Cloud.NAME }.distinctUntilChanged().collect { if (it) say("YouTube failed. Playing from SoundCloud") } } }
+    init { scope.launch { player.state.map { it.error }.distinctUntilChanged().filterNotNull().collect { e -> val t = player.queue.value.current; Trouble.note("play", "$e — ${t?.title.orEmpty().take(60)} (${t?.source}${if (t?.source == Source.YouTube) ", " + t.id else ""})") } }
+        scope.launch { accounts.state.map { it.wrong }.distinctUntilChanged().collect { m -> m.forEach { (k, v) -> Trouble.note(k.label, v) } } } }
+    /** How often the little face has thrown a kiss, and from where. */
+    var kissHeld = false; var kisses by mutableIntStateOf(0); var kissFrom: androidx.compose.ui.geometry.Offset? = null
+    /** Likes a song or takes the like back; a new like earns a kiss. */
+    fun like(t: Track, from: androidx.compose.ui.geometry.Offset? = null) { val new = library.data.value.liked.none { it.id == t.id }; library.like(t); if (new && library.data.value.settings.kiss) { kissFrom = from; kisses++ } }
+    val nav = Nav()
+    /** The system kept the lock screen player away: asked about once. */
+    var askLock by mutableStateOf(false)
+    /** Where a folding phone bends while it stands half open, in pixels of the window; null when it lies flat. */
+    var fold by mutableStateOf<Fold?>(null)
+    val toasts = mutableStateListOf<Pair<Long, String>>()
+    fun say(text: String) { val k = System.nanoTime(); if (toasts.lastOrNull()?.second == text) return; toasts += k to text; scope.launch { delay(2600); toasts.removeAll { it.first == k } } }
+    /** Own music, read once and again on request. */
+    /** On a car's screen right now. */
+    var car by mutableStateOf(false)
+    var own by mutableStateOf<List<Track>?>(null)
+    fun readOwn() { scope.launch { own = runCatching { platform.ownMusic(library.data.value.settings.musicFolders) }.getOrElse { emptyList() }.map(::detailed) } }
+    private fun detailed(t: Track) = library.data.value.details[t.id]?.let { d -> t.copy(artists = t.artists.ifEmpty { d.artists }, album = t.album ?: d.album, art = d.art ?: t.art) } ?: t
+    val verse = Verse(this)
+
+    init {
+        library.data.value.settings.let { YtMusic.region = it.region ?: platform.country; YtMusic.language = it.language ?: platform.language }
+        scope.launch { delay(3000); downloads.resume() }
+        scope.launch { delay(650); while (true) { if (library.data.value.settings.lookForUpdates) updates.look(quiet = true); delay(6 * 3_600_000L) } }
+    }
+    init { scope.launch { player.queue.map { it.current }.distinctUntilChangedBy { it?.id }.collectLatest { t -> if (t == null || t.source != Source.File || !library.data.value.settings.findCovers || t.id in library.data.value.details) return@collectLatest; delay(1500)
+        val art = withContext(Dispatchers.IO) { platform.hasArt(t) }; if (art && t.artists.isNotEmpty()) return@collectLatest
+        val f = try { YtMusic.sure(t) } catch (e: CancellationException) { throw e } catch (_: Exception) { return@collectLatest }
+        val d = Track(t.id, t.title, f?.artists.orEmpty(), f?.album, f?.art.takeIf { !art }, t.seconds, source = Source.File); library.detail(d); if (f != null) { player.better(detailed(t)); own = own?.map { if (it.id == t.id) detailed(it) else it } } } } }
+    fun link(text: String): Boolean {
+        val t = text.trim()
+        Import.youtubeList(t)?.let { nav.go(Page.Opened(Card(Kind.Playlist, "VL${it.removePrefix("VL")}", "Playlist"))); return true }
+        Import.youtubeVideo(t)?.let { id -> scope.launch { runCatching { YtMusic.track(id) }.getOrNull()?.let { player.playRadio(it) } ?: say("This link can't be opened") }; return true }
+        Regex("music\\.youtube\\.com/(browse|channel)/([\\w-]+)").find(t)?.let { m -> val id = m.groupValues[2]; nav.go(if (id.startsWith("UC")) Page.ArtistPage(id, "") else Page.Opened(Card(Kind.Album, id, "Album"))); return true }
+        // One song from another service plays at once, found again among the app's own sources; a list goes to the page that brings it in.
+        Import.service(t)?.let { l -> if (Regex("/(track|song)/|[?&]i=\\d").containsMatchIn(l)) { say("Looking for this song…"); scope.launch { try { val w = Import.read(l).wanted.first(); YtMusic.match(w.title, w.artist, w.seconds)?.let { player.playRadio(it) } ?: say("“${w.title}” wasn't found") } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { say(app.phazr.ui.plain(e)) } } } else nav.go(Page.ImportPage(l)); return true }
+        return false
+    }
+    fun open(c: Card) = nav.go(if (c.kind == Kind.Artist) Page.ArtistPage(c.id, c.title, c.art) else Page.Opened(c))
+}
+
+/** Fetches the next songs whole while this one plays, one after the other and never before the one that is heard is safe. Then a tunnel or a dead spot passes unheard. */
+class Buffer(private val app: Phazr) {
+    /** The songs of what comes next that would sound without a network. */
+    var ready by mutableStateOf<Set<String>>(emptySet()); private set
+    private suspend fun look() { val l = app.player.queue.value.upNext.take(40); ready = withContext(Dispatchers.IO) { l.filter { app.streams.here(it) }.mapTo(HashSet()) { it.id } } }
+    init { app.scope.launch { app.player.queue.map { q -> q.upNext.take(40).map { it.id } }.distinctUntilChanged().collectLatest { delay(150); look() } } }
+    init { app.scope.launch { combine(app.player.queue, app.player.state.map { it.playing }.distinctUntilChanged(), app.library.data.map { it.settings.bufferAhead }.distinctUntilChanged()) { q, on, n -> plan(q, n.coerceIn(1, 25)) to on }
+        .distinctUntilChanged().collectLatest { (l, on) -> if (on && l.isNotEmpty()) fill(l) } } }
+    companion object { private const val NEAR = 3; private const val SETTLED = 15_000L
+        fun plan(q: QueueState, n: Int): List<Track> = when { q.index < 0 || q.repeat == Repeat.One -> emptyList(); q.repeat == Repeat.All -> (1..minOf(n, q.tracks.size - 1)).map { q.tracks[(q.index + it) % q.tracks.size] }; else -> q.upNext.take(n) } }
+    /** The first three come at once. The rest follows when the listener has stayed with a song for a moment, one after the other: whoever is only leafing through needs none of them, and YouTube shuts out those who ask for many at a time. */
+    private suspend fun fill(l: List<Track>) { delay(1200); val t0 = System.currentTimeMillis(); l.forEachIndexed { k, t -> if (t.live || t.source == Source.File || app.streams.here(t)) return@forEachIndexed; var misses = 0
+        if (k >= NEAR) { val left = SETTLED - (System.currentTimeMillis() - t0); if (left > 0) delay(left) }
+        while (true) { while (app.songs.busy || app.player.state.value.waiting) delay(400)
+            try { one(t); look(); break } catch (e: CancellationException) { throw e } catch (_: Exception) { if (app.platform.online && ++misses >= 4) break; delay(minOf(4000L * maxOf(misses, 1), 20_000L)) } }
+        if (k >= NEAR) delay(900) } }
+    /** Brings a song here whole. */
+    internal suspend fun one(t: Track) { val s = app.streams.of(t); if (s.local || s.hls) return
+        val e = withContext(Dispatchers.IO) { app.songs.get(app.streams.key(t), s.url, s.headers) }; e.hold(); e.spare = true; try { e.whole { } } finally { e.spare = false; e.drop() } }
+}
+
+/** Keeps a copy of likes, playlists and settings by itself: shortly after a change, and at once when the app is left. One file a day, so that a mistake can be undone. */
+class Backups(private val app: Phazr) {
+    private data class Mine(val liked: List<Track>, val playlists: List<Playlist>, val saved: List<Card>, val stations: List<Track>, val themes: List<CustomTheme>)
+    private fun mine(d: LibraryData) = Mine(d.liked, d.playlists, d.saved, d.stations, d.settings.themes)
+    @Volatile private var kept: Mine? = null
+    private val one = kotlinx.coroutines.sync.Mutex()
+    /** The second copy could not be written the last time. */ var trouble by mutableStateOf(false); private set
+    /** A new place for the second copy: it is written to at once. */
+    fun copyTo(place: String) { trouble = false; app.library.settings { it.copy(backupCopy = place) }; kept = null; if (place.isNotEmpty()) app.scope.launch { now(); app.say(if (trouble) "This place can't be written to" else "The copy is saved") } }
+    init { app.scope.launch { val d = app.library.data.value; if (d.settings.backupAt > 0) kept = mine(d)
+        app.library.data.map { it.settings.autoBackup to mine(it) }.distinctUntilChanged().collectLatest { (on, _) -> if (on) { delay(20_000); now() } } } }
+    /** Nothing is written when nothing changed, and an empty library never takes the place of a full one. */
+    suspend fun now() { one.withLock { val d = app.library.data.value; val m = mine(d); if (!d.settings.autoBackup || m == kept || m.liked.isEmpty() && m.playlists.isEmpty() && m.saved.isEmpty() && m.stations.isEmpty() && m.themes.isEmpty()) return
+        val ok = withContext(Dispatchers.IO) { runCatching { app.platform.keepBackup("$NAME ${java.time.LocalDate.now()}.json", app.library.export()) }.getOrDefault(false) }
+        val copy = d.settings.backupCopy; if (copy.isNotEmpty()) trouble = !withContext(Dispatchers.IO) { runCatching { app.platform.writeCopy(copy, app.library.export()) }.getOrDefault(false) }
+        if (ok) { kept = m; app.library.settings { it.copy(backupAt = System.currentTimeMillis()) } } } }
+    companion object { const val NAME = "Phazr backup"; const val KEEP = 7 }
+}
+
+/** The words of a song. Some come without their length; the player knows it as soon as they sound, and only then can the right version be told from others. */
+suspend fun Phazr.words(t: Track): Lyrics? {
+    if (t.source == Source.Server) {
+        val local = try { withContext(Dispatchers.IO) { server()?.lyrics(t) } }
+            catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        if (local != null) return local
+    }
+    if (t.seconds in 1..3600 || t.live) return LyricsFinder.find(t)
+    // Media3 getters are confined to the application looper, even on a cache miss.
+    repeat(6) {
+        val duration = withContext(Dispatchers.Main.immediate) {
+            if (player.queue.value.current?.id == t.id) player.durationMs else null
+        } ?: return LyricsFinder.find(t)
+        if (duration >= 1000L) return LyricsFinder.find(t.copy(seconds = (duration / 1000).toInt()))
+        delay(200)
+    }
+    return LyricsFinder.find(t)
+}
+
+fun Phazr.continueListening() {
+    if (player.queue.value.current != null) player.resume()
+    else {
+        val recent = library.data.value.recent
+        if (recent.isNotEmpty()) player.play(recent, 0, "Recently played")
+        else say("Play a song first")
+    }
+}
+
+/** The line being sung, for places outside the app: lock screen, notification, taskbar. Null when the song has no timed words. */
+class Verse(app: Phazr) { private val _line = MutableStateFlow<String?>(null); val line: StateFlow<String?> = _line
+    init { if (app.platform.form != Form.Tv) app.scope.launch { combine(app.player.queue.map { it.current }.distinctUntilChangedBy { it?.id }, app.library.data.map { it.settings.lockLyrics }.distinctUntilChanged()) { t, on -> t.takeIf { on } }.collectLatest { t -> _line.value = null; if (t == null || t.live) return@collectLatest
+        app.player.state.first { it.playing }; val l = try { app.words(t) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }?.takeIf { it.synced } ?: return@collectLatest
+        val foreign = Latin.reads(l)
+        while (true) { val at = app.player.positionMs + app.library.data.value.settings.lyricsOffset + 200; _line.value = l.lines.lastOrNull { it.start <= at }?.text.orEmpty().let { if (!foreign || app.library.data.value.settings.letters == Letters.Own) it else Latin.of(it) }; delay(if (app.player.state.value.playing) 250 else 900) } } } } }
+
+sealed interface Page {
+    data object Home : Page; data object Explore : Page; data object Mine : Page
+    data class Opened(val card: Card) : Page
+    data class ArtistPage(val id: String, val name: String, val art: String? = null, val part: String = "Overview") : Page
+    data class Listing(val title: String, val more: More) : Page
+    data class Mine2(val what: String) : Page
+    data class OwnList(val id: String) : Page
+    data object RadioPage : Page; data object ConcertsPage : Page; data object Studio : Page; data object Rotation : Page; data object SettingsPage : Page
+    data object Licences : Page
+    data object HomeEdit : Page
+    data object Accounts : Page
+    /** Another song in the place of one that an import got wrong. */
+    data class Rematch(val list: String, val wrong: Track) : Page
+    data class ThemeEdit(val id: String? = null) : Page
+    data object About : Page
+    data class ImportPage(val link: String = "") : Page
+}
+val Tabs = listOf(Page.Home, Page.Explore, Page.Mine)
+
+/** Where the user is. Each tab remembers its own way in. */
+class Nav {
+    class Entry(val page: Page, val found: Boolean = false) { val key = "${page::class.simpleName}-${System.nanoTime()}" }
+    private val stacks = Tabs.associateWith { mutableStateListOf(Entry(it)) }
+    var tab by mutableStateOf<Page>(Page.Home); private set
+    /** What the keys of a keyboard do everywhere in the app. */
+    var keys: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean)? = null
+    var forward by mutableStateOf(true); private set
+    /** The player covers the page. */
+    var open by mutableStateOf(false)
+    var side by mutableStateOf<String?>(null)
+    /** A sheet lies over everything. */
+    var menu by mutableStateOf(false)
+    /** Closes the uppermost sheet; what lay below it comes back. */
+    var shut: (() -> Unit)? = null
+    /** Steps inside a page: an open field, a chosen part. The last one that opened is the first to close. */
+    val inner = mutableStateListOf<() -> Unit>()
+    /** The search that floats over the page in a large window, and what was asked for there. */
+    var spot by mutableStateOf(false); var ask by mutableStateOf("")
+    /** On a television: the way to the rail, the page's own focus, and which of the two the remote is in. */
+    var rail: (() -> Boolean)? = null; var page: (() -> Boolean)? = null; var railed by mutableStateOf(false)
+    /** The page that has just opened takes the remote as soon as it has something to show, unless the user has moved on already. */
+    var waits = true
+    /** On a television: the way to the song at the foot, whether the remote is there, and whether the user is on the way out, so that Back doesn't stop at the song on every page. */
+    var controls: (() -> Boolean)? = null; var inBar by mutableStateOf(false); var leaving by mutableStateOf(false)
+    /** What lay over the page gives the remote to the song at the foot: always the player, and a sheet that was opened from there. */ var barred = false
+    /** A step back inside the search; false when it can close. */
+    var spotBack: (() -> Boolean)? = null
+    val stack get() = stacks.getValue(tab)
+    val current get() = stack.last()
+    /** A touch on the page one is on leads back to its top. */
+    var rise by mutableIntStateOf(0); private set
+    /** The Back gesture under way: how far the finger is, and what gives way to it. */
+    var peel by mutableFloatStateOf(0f); var peels by mutableStateOf("")
+    fun peeled() = when { menu -> ""; spot -> "spot"; open -> if (side == "lyrics" || side == "queue") "" else "player"; inner.isNotEmpty() -> ""; else -> "page" }
+    fun go(p: Page) {
+        if (p == Page.Home) {
+            barred = false; open = false; spot = false; side = null; ask = ""
+            before.clear(); forward = false; tab = Page.Home
+            while (stack.size > 1) stack.removeAt(stack.lastIndex)
+            rise++
+            return
+        }
+        val found = spot && ask.isNotEmpty(); val here = !open && !spot; barred = false; open = false; spot = false; forward = true; if (p in Tabs) { if (tab == p && stack.size == 1 && here) rise++; if (tab == p) while (stack.size > 1) stack.removeAt(stack.lastIndex) else { forward = Tabs.indexOf(p) > Tabs.indexOf(tab); before.remove(p); before.addLast(tab); tab = p } } else if (current.page != p) stack += Entry(p, found) }
+    /** From the rail of a television: one place at a time, so that Back never walks through all that was looked at. */
+    fun place(p: Page) { if (p in Tabs) go(p) else { barred = false; open = false; forward = true; before.clear(); tab = Page.Home; while (stack.size > 1) stack.removeAt(stack.lastIndex); stack += Entry(p) } }
+    /** The tabs on the way here, so that Back retraces the steps one by one. */
+    private val before = ArrayDeque<Page>()
+    /** The player shows words or queue beside the picture; on a small screen it opens with the picture. */
+    var roomy = false; private var stepped = false
+    /** Where the song and its picture lie at the foot of the page: the player grows out of there and returns to it. */
+    var bar: androidx.compose.ui.geometry.Rect? = null; var thumb: androidx.compose.ui.geometry.Rect? = null
+    fun show(with: String? = null) { side = with; began = with; open = true; spot = false }
+    /** What the player opened with: from there Back leads out of it. */ private var began: String? = null; val leads get() = side == began
+    fun close() { open = false; barred = true; waits = false; leaving = false; began = null; if (stepped) { side = null; stepped = false } }
+    /** The subject that is open in Settings. */
+    /** A picture reaches up behind the clock; and: something of the page has been pushed up under the clock. */ var bare by mutableStateOf(false); var under by mutableStateOf(false); var part by mutableStateOf(""); var studio by mutableIntStateOf(0)
+    /** After a fault: everything shut, on the start page. */
+    fun fresh() { spot = false; ask = ""; open = false; side = null; menu = false; shut = null; inner.clear(); before.clear(); stacks.values.forEach { while (it.size > 1) it.removeAt(it.lastIndex) }; tab = Page.Home }
+    val canBack get() = menu || side == "queue" || side == "lyrics" || inner.isNotEmpty() || spot || open || rail != null && !railed || stack.size > 1 || tab != Page.Home
+    /** From the song at the foot, or on the way out, Back leads to the page before; from Home to the rail. */ val deeper get() = stack.size > 1 || tab != Page.Home
+    fun back(): Boolean { forward = false; when { menu && shut != null -> shut!!(); spot -> if (spotBack?.invoke() != true) spot = false; open -> if ((side == "lyrics" || side == "queue") && side != began) { side = "cover"; stepped = true } else { close(); side = null }; side == "queue" || side == "lyrics" -> side = null; inner.isNotEmpty() && !inBar -> inner.last()(); !inBar && !railed && !leaving && controls?.invoke() == true -> waits = false; stack.size > 1 -> { leaving = true; if (stack.removeAt(stack.lastIndex).found) spot = true }; before.isNotEmpty() -> { leaving = true; tab = before.removeLast() }; tab != Page.Home -> { leaving = true; tab = Page.Home }; rail != null && !railed && run { waits = false; rail?.invoke() == true } -> {}; else -> return false }; return true }
+}
+
+/** A place where songs can be kept. */
+data class Place(val id: String, val name: String, val about: String = "", val free: Long = -1)
+/** What the system shows of the songs on their way: taskbar, dock, notification. */
+data class Loading(val left: Int, val name: String, val share: Float, val speed: Long, val paused: Boolean, val update: Boolean = false)
+
+/** The names of all sounds that can be chosen with one touch, and what each does to the present one. */
+fun Phazr.sounds(): List<String> = Presets.equaliser.keys.toList() + library.data.value.sounds.map { it.name }
+fun Phazr.sound(name: String, s: SoundSettings): SoundSettings = library.data.value.sounds.firstOrNull { it.name == name }?.sound?.copy(on = true) ?: Presets.equaliser[name]?.let { s.copy(on = true, sliders = it) } ?: s
+fun Phazr.soundNow(): String? { val d = library.data.value; val s = d.sound; if (!s.on) return "Flat"; return d.sounds.firstOrNull { it.sound.copy(on = true) == s }?.name ?: Presets.equaliser.entries.firstOrNull { it.value == s.sliders }?.key }
+/** The car has come or gone: its sound comes and goes with it. */
+fun Phazr.inCar(on: Boolean) { car = on; val d = library.data.value; val x = d.settings
+    if (on) { if (x.carSound.isNotEmpty() && x.homeSound == null) { val was = d.sound; library.settings { it.copy(homeSound = was) }; library.sound { sound(x.carSound, it) } }; if (x.carPlay && player.queue.value.current != null && !player.state.value.playing) player.resume() }
+    else x.homeSound?.let { was -> library.sound { was }; library.settings { it.copy(homeSound = null) } } }
+
+/** Songs to keep: a few side by side, each with its size, speed and time left; every one can be stopped and taken up again. */
+class Downloads(private val app: Phazr) {
+    enum class At { Waiting, Finding, Loading, Writing, Paused, Failed }
+    data class Job(val track: Track, val at: At = At.Waiting, val got: Long = 0, val total: Long = 0, val speed: Long = 0, val why: String? = null, /** Fetched for the offline lists: never where data costs something. */ val auto: Boolean = false) {
+        val progress: Float get() = if (total <= 0) 0f else (got.toFloat() / total).coerceIn(0f, 1f)
+        val failed: String? get() = why.takeIf { at == At.Failed }; val seconds: Long get() = if (speed <= 0 || total <= 0) -1 else (total - got) / speed
+        val busy get() = at == At.Finding || at == At.Loading || at == At.Writing; val open get() = at != At.Failed && at != At.Paused
+        /** "3.1 of 8.4 MB • 1.2 MB/s • 5 s" */
+        val words: String get() = when (at) { At.Waiting -> "Waiting"; At.Finding -> "Looking for the best sound"; At.Writing -> "Writing names and cover • ${mb(total)}"; At.Failed -> why ?: "Didn't work"; At.Paused -> if (total > 0) "Paused • ${mb(got)} of ${mb(total)}" else "Paused"
+            At.Loading -> listOfNotNull(if (total > 0) "${mb(got, false)} of ${mb(total)}" else null, if (speed > 0) "${mb(speed)}/s" else null, seconds.takeIf { it >= 0 }?.let { if (it < 60) "$it s" else "${it / 60} min" }).joinToString(" • ") }
+    }
+    companion object { fun mb(b: Long, unit: Boolean = true): String = when { b >= 1L shl 30 -> "%.1f".format(java.util.Locale.ROOT, b / 1073741824.0) + if (unit) " GB" else ""; b >= 100L shl 20 -> "${b shr 20}" + if (unit) " MB" else ""; b >= 100 shl 10 || !unit -> "%.1f".format(java.util.Locale.ROOT, b / 1048576.0) + if (unit) " MB" else ""; else -> "${b shr 10} KB" } }
+    val jobs = mutableStateListOf<Job>()
+    /** What has arrived since the app was opened, the newest first. */
+    val fresh = mutableStateListOf<String>()
+    /** The song that has just arrived, for a moment. */
+    var done by mutableStateOf<Track?>(null); private set
+    /** The floating panel is open. */
+    var shown by mutableStateOf(false)
+    private val work = HashMap<String, kotlinx.coroutines.Job>(); private val parts = HashMap<String, SongCache.Entry>(); private var told = false; private var later: kotlinx.coroutines.Job? = null
+    val speed: Long get() = jobs.sumOf { it.speed }; val left: Int get() = jobs.count { it.open }
+    /** All of it together, the finished ones of this round included. */
+    private var round = 0; val share: Float get() { val n = round + jobs.size; return if (n == 0) 1f else (round + jobs.sumOf { it.progress.toDouble() }.toFloat()) / n }
+    fun has(id: String) = app.library.data.value.downloads.containsKey(id)
+    fun add(l: List<Track>, auto: Boolean = false) {
+        // Asked for by hand, a song no longer waits for Wi-Fi like one that came by itself, and may be kept again.
+        if (!auto) { val ids = l.mapTo(HashSet()) { it.id }; for (i in jobs.indices) if (jobs[i].auto && jobs[i].track.id in ids) jobs[i] = jobs[i].copy(auto = false); if (app.library.data.value.settings.let { s -> ids.any { it in s.offlineSkip || it in s.smartIds } }) app.library.settings { it.copy(offlineSkip = it.offlineSkip - ids, smartIds = it.smartIds - ids) } }
+        val new = l.filter { !it.live && it.source != Source.File && !has(it.id) && jobs.none { j -> j.track.id == it.id && j.failed == null } }.distinctBy { it.id }
+        if (new.isEmpty()) { if (!auto) app.say(if (l.any { x -> jobs.any { it.track.id == x.id } }) "Already on its way" else "Already on this device"); run(); return }
+        if (jobs.isEmpty()) round = 0
+        jobs.removeAll { j -> new.any { it.id == j.track.id } }; if (auto) jobs += new.map { Job(it, auto = true) } else jobs.addAll(jobs.indexOfFirst { it.auto && !it.busy }.let { i -> if (i < 0) jobs.size else i }, new.map { Job(it) }); note(); run()
+    }
+    /** The songs of a long list that are not here yet and not on their way, each recording once. */
+    fun missing(l: List<Track>): List<Track> { val d = app.library.data.value; val open = jobs.filter { it.failed == null }; val ids = l.mapTo(HashSet()) { it.id }
+        // One that is being fetched by itself already is taken over, before another version of it is.
+        val own = open.filter { it.auto && it.track.id in ids }.mapTo(HashSet()) { it.track.id }; return Twins.missing(l.filter { !it.live && it.source != Source.File }.sortedByDescending { it.id in own }, d.downloads.values.map { it.track } + open.filter { it.track.id !in own }.map { it.track }) }
+    /** Looks once more at the moment it starts: what came in while the question was open is not fetched again. */
+    fun addMissing(l: List<Track>) { app.scope.launch { val x = withContext(Dispatchers.Default) { missing(l) }; if (x.isEmpty()) app.say("Everything is here already") else add(x) } }
+    /** What was still on its way when the app was closed. */
+    fun resume() { val l = app.library.data.value.waiting.filter { !has(it.id) && jobs.none { j -> j.track.id == it.id } }; if (l.isNotEmpty()) { jobs += l.map { Job(it) }; run() } }
+    private fun note() = app.library.waiting(jobs.filter { !it.auto }.map { it.track })
+    private fun set(id: String, f: (Job) -> Job) { val i = jobs.indexOfFirst { it.track.id == id }; if (i >= 0) jobs[i] = f(jobs[i]) }
+    private fun leave(id: String) { work.remove(id)?.cancel(); parts.remove(id)?.let { it.halted = false; it.drop() } }
+    fun cancel(id: String) { parts[id]?.close(); leave(id); jobs.removeAll { it.track.id == id }; note(); run() }
+    fun clear() { jobs.toList().forEach { parts[it.track.id]?.close(); leave(it.track.id) }; jobs.clear(); note(); tell() }
+    fun pause(id: String) { work.remove(id)?.cancel(); parts[id]?.halted = true; set(id) { it.copy(at = At.Paused, speed = 0) }; run() }
+    fun go(id: String) { set(id) { it.copy(at = At.Waiting, why = null) }; run() }
+    fun first(id: String) { val i = jobs.indexOfFirst { it.track.id == id }; if (i > 0) { val j = jobs.removeAt(i); jobs.add(0, j); if (!j.busy) { jobs.lastOrNull { it.busy }?.let { x -> work.remove(x.track.id)?.cancel(); parts[x.track.id]?.halted = true; set(x.track.id) { it.copy(at = At.Waiting, speed = 0) } }; go(id) } } }
+    fun pauseAll() { jobs.filter { it.open && it.at != At.Writing }.forEach { j -> work.remove(j.track.id)?.cancel(); parts[j.track.id]?.halted = true; set(j.track.id) { it.copy(at = At.Paused, speed = 0) } }; tell() }
+    fun retry() { val failed = jobs.any { it.at == At.Failed }; jobs.toList().filter { if (failed) it.at == At.Failed else it.at == At.Paused }.forEach { j -> set(j.track.id) { it.copy(at = At.Waiting, why = null) } }; run() }
+    private fun tell() = app.platform.loading(if (jobs.none { it.at != At.Failed }) null else { val j = jobs.firstOrNull { it.busy } ?: jobs.first { it.at != At.Failed }; Loading(left, j.track.title, share, speed, jobs.none { it.open }) })
+    private fun run() { tell(); val s = app.library.data.value.settings
+        val paid = app.platform.metered()
+        if (paid && !s.downloadWifi && jobs.any { it.auto && it.at == At.Waiting }) { later?.cancel(); later = app.scope.launch { delay(30_000); run() } }
+        if (s.downloadWifi && paid) { if (jobs.any { it.at == At.Waiting }) { if (!told && jobs.any { !it.auto && it.at == At.Waiting }) { told = true; app.say("Downloads wait for Wi-Fi") }; later?.cancel(); later = app.scope.launch { delay(15_000); run() } }; return }
+        told = false; while (jobs.count { it.busy } < s.downloadMany.coerceIn(1, 4)) { val j = jobs.firstOrNull { it.at == At.Waiting && !(it.auto && paid) } ?: break; set(j.track.id) { it.copy(at = At.Finding) }; start(j.track) } }
+    private fun start(t: Track) { work[t.id] = app.scope.launch { try {
+        val s = if (t.source == Source.YouTube) {
+            val options = app.streams.options(t.id).filterNot { it.hls }
+            if (options.isEmpty()) throw java.io.IOException("Only streaming is available for this track")
+            Streams.choose(options, app.library.data.value.settings.downloads)
+        } else app.streams.of(t)
+        val e = if (s.local) null else (parts[t.id]?.takeIf { it.error == null } ?: app.songs.get("dl:${t.id}:${s.codec}:${s.kbps}", s.url, s.headers).also { n -> n.hold(); parts.put(t.id, n)?.drop() }).also { it.halted = false }
+        // The speed is what came in over the last few seconds, so that the number stands still enough to be read.
+        val seen = ArrayDeque<Pair<Long, Long>>(); var last = 0L
+        val f = e?.whole { val now = System.currentTimeMillis(); val g = e.got; seen.addLast(now to g); while (seen.size > 2 && now - seen.first().first > 4000) seen.removeFirst(); val dt = now - seen.first().first; val v = if (dt < 400) 0 else (g - seen.first().second) * 1000 / dt; set(t.id) { it.copy(at = At.Loading, got = g, total = e.length.coerceAtLeast(0), speed = v) }; if (now - last > 700) { last = now; tell() } } ?: File(s.url)
+        set(t.id) { it.copy(at = At.Writing, got = f.length(), total = f.length(), speed = 0) }
+        val details = if (t.flac || s.codec.contains("FLAC", true)) withContext(Dispatchers.IO) {
+            if (t.source == Source.Server) {
+                f.inputStream().use { serverFlacDetails(it) }
+                    ?: throw java.io.IOException("Expected a FLAC file. Check the original on your music server and retry.")
+            } else f.inputStream().use { flacDetails(it) }
+        } else null
+        val track = if (details != null) t.copy(quality = details) else t
+        val at = app.platform.store(f, track, s.codec, app.library.data.value.settings.downloadPlace)
+        app.library.downloaded(Downloaded(track, at, f.length(), if (track.lossless) track.quality!! else s.codec, s.kbps, System.currentTimeMillis())); work.remove(t.id); leave(t.id); jobs.removeAll { it.track.id == t.id }; round++; fresh.remove(t.id); fresh.add(0, t.id); note()
+        if (jobs.isEmpty()) { done = t; app.platform.loaded(t, round); app.scope.launch { delay(2600); if (done === t) done = null }; if (jobs.isEmpty()) round = 0 }; run()
+        } catch (e: CancellationException) { throw e } catch (e: Exception) {
+        currentCoroutineContext().ensureActive()
+        val status = generateSequence<Throwable>(e) { it.cause }.filterIsInstance<HttpError>().firstOrNull()?.code
+        if (status in listOf(401, 403, 404, 410) && t.source == Source.YouTube) app.streams.refused(t.id); Trouble.note("download", e)
+        work.remove(t.id)
+        leave(t.id)
+        val message = when (status) {
+            401, 403 -> "Access denied ($status). Check access before retrying."
+            404, 410 -> "Link unavailable. Retry to check for a new link."
+            429 -> "Too many requests. Try again later."
+            else -> if (status != null) "Download failed ($status)" else e.message ?: "Download failed"
+        }
+        set(t.id) { it.copy(at = At.Failed, why = message, speed = 0, got = 0, total = 0) }
+        if (jobs.none { it.open } && jobs.any { !it.auto }) app.say("Check Downloads for unfinished songs")
+        run()
+    } } }
+    /** Taken off by hand, a song is not brought back by the offline lists. */
+    fun delete(id: String, byHand: Boolean = true) { if (byHand && app.library.data.value.settings.let { it.keepOffline.isNotEmpty() || it.smartDownloads }) app.library.settings { it.copy(offlineSkip = it.offlineSkip + id, smartIds = it.smartIds - id) }; app.library.data.value.downloads[id]?.let { app.platform.remove(it.file) }; app.library.forgetDownload(id) }
+}
+
+/** New versions, from the app's own releases. */
+class Updates(private val app: Phazr) {
+    data class Release(val version: String, val notes: String, val file: String, val url: String, val size: Long, val sha: String)
+    var found by mutableStateOf<Release?>(null); var progress by mutableStateOf<Float?>(null); var shown by mutableStateOf(false); /** The floating card is up. */ var card by mutableStateOf(false); var installing by mutableStateOf(false); var note by mutableStateOf<String?>(null)
+    suspend fun look(quiet: Boolean) {
+        // Without an address of its own Phazr looks nowhere. Android itself refuses a file that another key has signed.
+        if (REPO.isEmpty()) { if (!quiet) note = "This is your private build"; return }
+        // The file that is being installed must not be put away by a look in between.
+        if (installing) return
+        if (job?.isActive == true) { if (!quiet) shown = true; return }
+        try {
+            val r = Net.json("https://api.github.com/repos/$REPO/releases/latest", mapOf("Accept" to "application/vnd.github+json"), tries = 2)
+            val v = r["tag_name"].str.orEmpty().trimStart('v'); val names = r["assets"].list.associateBy { it["name"].str.orEmpty() }
+            val f = app.platform.updateFile(names.keys.toList())?.let { names[it] }
+            if (newer(v, app.platform.version) && f != null && f["digest"].str?.startsWith("sha256:") == true) { val n = Release(v, r["body"].str.orEmpty(), f["name"].str!!, f["browser_download_url"].str!!, f["size"].long ?: 0, f["digest"].str!!.removePrefix("sha256:"))
+                if (found?.sha != n.sha) { if (job?.isActive == true) stop(); ready = null; got = 0; found = n }; if (ready?.exists() != true) ready = withContext(Dispatchers.IO) { File(dir, n.file).takeIf { it.length() == n.size && sum(it) == n.sha } }; note = null
+                if (!quiet) shown = true else { offer(); if (ready == null && app.library.data.value.settings.updateLoad && !app.platform.metered()) fetch(byHand = false) } }
+            else if (!installing) { note = "You have the newest version"; found = null; ready = null; withContext(Dispatchers.IO) { dir.deleteRecursively() } }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { if (!quiet) note = if ((e as? HttpError)?.code == 404) "You have the newest version" else "Couldn't look for updates: ${e.message}" }
+    }
+    private val dir get() = File(app.platform.cache, "update"); private var offered = ""; private var hand = false
+    private fun sum(f: File): String { val md = java.security.MessageDigest.getInstance("SHA-256"); f.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val k = i.read(b); if (k < 0) break; md.update(b, 0, k) } }; return md.digest().joinToString("") { "%02x".format(it) } }
+    /** Says once that there is something new, and once that it is ready; what was put aside stays aside until the next start. */
+    private fun offer() { val r = found ?: return; val k = "${r.sha}${ready != null}"; if (offered == k) return; offered = k; card = true; if (ready != null && !app.platform.front) app.platform.updateReady(r.version) }
+    /** Waits for the download that runs, if one does. */
+    suspend fun join() { job?.join() }
+    /** The system has said how the installation went; null when the user turned it down. */
+    fun over(text: String?) { installing = false; note = text; if (ready != null) card = true }
+    /** How much has come, how fast, and the finished file. */
+    var got by mutableStateOf(0L); var speed by mutableStateOf(0L); var ready by mutableStateOf<File?>(null); private var job: Job? = null
+    val left: Int? get() = found?.let { if (speed > 0) ((it.size - got).coerceAtLeast(0) / speed).toInt() else null }
+    /** Holds the download; what is here stays, and the next start goes on from there. */
+    fun stop() { job?.cancel(); job = null; progress = null; speed = 0; note = null; if (app.downloads.jobs.isEmpty()) app.platform.loading(null) }
+    fun install() { val f = ready ?: return; if (!f.exists()) { ready = null; fetch(); return }; installing = true; note = null; app.platform.install(f); app.scope.launch { delay(60_000); installing = false } }
+    /** Runs on when the window is closed, and after a break in the network. What the user started by hand is installed at once; what came by itself waits to be asked. */
+    fun fetch(byHand: Boolean = true) { if (byHand) hand = true
+        val r = found ?: return; if (job?.isActive == true || installing || ready != null) return; hand = byHand; progress = (got.toFloat() / r.size.coerceAtLeast(1)).coerceIn(0f, 1f); note = null
+        if ((hand || app.platform.form != Form.Desk) && app.downloads.jobs.isEmpty()) app.platform.loading(Loading(1, "Phazr ${r.version}", progress ?: 0f, 0L, false, update = true))
+        job = app.scope.launch {
+            try {
+                val part = File(dir, "${r.version}-${r.file}.part"); val f = File(dir, r.file)
+                withContext(Dispatchers.IO) {
+                    dir.mkdirs(); dir.listFiles()?.filter { it != part }?.forEach { it.deleteRecursively() }; if (part.length() > r.size) part.delete(); var misses = 0; var furthest = part.length()
+                    while (part.length() < r.size) try { val from = part.length()
+                        Net.media.newCall(Net.request(r.url, if (from > 0) mapOf("Range" to "bytes=$from-") else emptyMap())).execute().use { x -> if (!x.isSuccessful) throw HttpError(x.code, r.url); val on = x.code == 206
+                            if (on && x.header("Content-Range")?.startsWith("bytes $from-") != true) throw java.io.IOException("Unexpected update range")
+                            var n = if (on) from else 0L; val b = ByteArray(1 shl 16); var told = 0L; var mark = n; var at = System.nanoTime(); var pace = 0.0
+                            java.io.FileOutputStream(part, on).use { o -> val i = x.body.byteStream(); while (true) { val k = i.read(b); if (k < 0) { if (n < r.size) throw java.io.EOFException("Incomplete update"); break }; ensureActive(); if (n + k > r.size) throw java.io.IOException("Unexpected update size"); o.write(b, 0, k); n += k; if (n > furthest) { furthest = n; misses = 0 }; val now = System.nanoTime(); if (now - told > 200_000_000L || n >= r.size) { told = now; val dt = (now - at) / 1e9; if (dt > 0.5) { val v = (n - mark) / dt; pace = if (pace == 0.0) v else pace * 0.6 + v * 0.4; mark = n; at = now }; val s = pace.toLong(); withContext(Dispatchers.Main) { got = n; speed = s; progress = (n.toFloat() / r.size.coerceAtLeast(1)).coerceIn(0f, 1f); if ((hand || app.platform.form != Form.Desk) && app.downloads.jobs.isEmpty()) app.platform.loading(Loading(1, "Phazr ${r.version}", progress ?: 0f, s, false, update = true)) } } } } }
+                        if (part.length() < r.size) throw java.io.IOException("The network stopped") } catch (e: CancellationException) { throw e } catch (e: java.io.IOException) { ensureActive(); if (++misses > 5) throw e; delay(1500L * misses) }
+                    ensureActive(); if (sum(part) != r.sha) { part.delete(); withContext(Dispatchers.Main) { got = 0 }; throw java.io.IOException("The file arrived damaged") }
+                    f.delete(); if (!part.renameTo(f)) throw java.io.IOException("There is no room for the file")
+                }
+                ready = f; if (hand && app.platform.front) install() else offer()
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { Trouble.note("update", e); if (hand) note = "The update didn't arrive: ${plain(e)}" }
+            progress = null; speed = 0; if (app.downloads.jobs.isEmpty()) app.platform.loading(null)
+        }
+    }
+    private fun plain(e: Exception) = if (e is java.net.UnknownHostException) "no connection" else e.message ?: "try again"
+    companion object { /** The public GitHub page, as "name/project", that holds the releases and the source. */ const val REPO = "entaxil/phazr"
+        val on get() = REPO.isNotEmpty()
+        fun newer(a: String, b: String): Boolean { fun p(v: String) = v.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+            val x = p(a); val y = p(b); for (i in 0 until maxOf(x.size, y.size)) { val d = (x.getOrNull(i) ?: 0) - (y.getOrNull(i) ?: 0); if (d != 0) return d > 0 }; return false } }
+}

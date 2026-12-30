@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Phazr
+GenericName=Music player
+Comment=Music from YouTube, radio and your own files
+Exec=Phazr %u
+Icon=Phazr
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;player;youtube;radio;flac;lyrics;
+StartupWMClass=Phazr

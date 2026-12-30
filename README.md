@@ -1,9 +1,14 @@
 # Phazr
 
-
 A clean, premium music player for Android. Search, tap, listen.
 
 **[Download the latest version](https://github.com/entaxil/Phazr/releases/latest/download/Phazr.apk)** · [What's new](https://github.com/entaxil/Phazr/releases/latest)
+
+Phazr is a modified version of [1-wave](https://github.com/xskysharma/1-wave) by Aakash Sharma, reworked by Entax.
+
+![Home, player, lock screen and liked songs](screenshots.png)
+
+<p align="center"><img src="foldable.png" width="480" alt="Phazr on a foldable"></p>
 
 ## Features
 
@@ -31,10 +36,14 @@ Phazr tells you when a new version is ready.
 
 In Phazr, go to **Settings → Backup → Problem report** and send it to me. It contains no passwords or sign-ins.
 
+## Build it yourself
+
+You need JDK 21 and the Android SDK (platform 37.2, build-tools 37.0.0):
+
+    ./gradlew :android:assemblePhoneRelease
+
+The audio tool has to be in `android/src/main/jniLibs/arm64-v8a/libffmpeg.so`; `packaging/sound.sh` builds it. The signing key is not part of the source. Put your own `keystore/keystore.properties` in place to sign a build. A build with another key can't install over the original Phazr.
+
 ## License
 
-Free software under the [GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.html). The source code is attached to every release.
-
----
-
-*Reimagined by Entax*
+Based on [1-wave](https://github.com/xskysharma/1-wave) by Aakash Sharma. Modified by Entax, 2026. Phazr is free software under the [GPL-3.0](LICENSE), without any warranty. Notices for the components are in [licences/LICENCES.txt](licences/LICENCES.txt).
