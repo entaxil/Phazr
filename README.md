@@ -1,6 +1,5 @@
 # Phazr
 
-# Phazr
 
 A clean, premium music player for Android. Search, tap, listen.
 
