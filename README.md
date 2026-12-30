@@ -4,7 +4,7 @@ A clean, premium music player for Android. Search, tap, listen.
 
 **[Download the latest version](https://github.com/entaxil/Phazr/releases/latest/download/Phazr.apk)** · [What's new](https://github.com/entaxil/Phazr/releases/latest)
 
-Phazr is a modified version of [1-wave](https://github.com/xskysharma/1-wave) by Aakash Sharma, reworked by Entax.
+Phazr is a modified version of [1-wave](https://github.com/xskysharma/1-wave), reworked heavily in code and design by Entax.
 
 ![Home, player, lock screen and liked songs](screenshots.png)
 
@@ -46,4 +46,4 @@ The audio tool has to be in `android/src/main/jniLibs/arm64-v8a/libffmpeg.so`; `
 
 ## License
 
-Based on [1-wave](https://github.com/xskysharma/1-wave) by Aakash Sharma. Modified by Entax, 2026. Phazr is free software under the [GPL-3.0](LICENSE), without any warranty. Notices for the components are in [licences/LICENCES.txt](licences/LICENCES.txt).
+Based on [1-wave](https://github.com/xskysharma/1-wave). Modified by Entax, 2026. Phazr is free software under the [GPL-3.0](LICENSE), without any warranty. Notices for the components are in [licences/LICENCES.txt](licences/LICENCES.txt).
