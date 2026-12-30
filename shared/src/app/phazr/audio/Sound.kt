@@ -17,6 +17,8 @@ data class SoundSettings(
     val parametric: List<EqBand> = emptyList(),
     /** The correction measured for a pair of headphones. */
     val headphones: EqCurve? = null,
+    /** Songs flow into each other where it suits them best. */
+    val blend: Boolean = false,
     val bass: Float = 0f,
     val clarity: Float = 0f,
     /** The soft round tone of a valve amplifier. */

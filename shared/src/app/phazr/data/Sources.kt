@@ -271,6 +271,10 @@ object Import {
         if (end <= start) throw gone
         return json.parseToJsonElement(html.substring(start, end))
     }
+    /** The link of a Spotify playlist or album in what someone pasted, such as the whole text of a shared message. */
+    fun spotifyLink(text: String): String? = service(text.trim())?.takeIf { val u = it.lowercase(); "spotify.link/" in u || "spotify." in u && Regex("/(playlist|album)/").containsMatchIn(u) }
+    /** The same for YouTube and YouTube Music. Lists that only their owner can see, such as Watch later, are none. */
+    fun youtubeLink(text: String): String? = youtubeList(text.trim())?.takeIf { it !in setOf("WL", "LL", "LM", "HL") }?.let { "https://music.youtube.com/playlist?list=$it" }
     private suspend fun spotify(link: String): Found {
         val m = Regex("""spotify\.com/(?:intl-[\w-]+/)?(?:embed/)?(?:user/[^/]+/)?(playlist|album|track)/([\w-]+)""").find(link) ?: throw gone
         val (type, id) = m.destructured

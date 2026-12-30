@@ -119,6 +119,7 @@ class Phazr(val platform: Platform) {
     init { songs.renew = streams::renew; player.online = { platform.online }; player.awake = platform::awake; player.tell = ::say }
     val buffer = Buffer(this)
     val backups = Backups(this)
+    val peek = Peek(this); val guide = Guide(this)
     val accounts = Accounts(platform::secret, platform::secret, library, scope, platform::open, ::say, platform.dir, { platform.online })
     /** The window has come in once; and it is on its way out. */
     /** Where the cover of the player stands on the screen: the floating window grows out of it. */
@@ -256,7 +257,7 @@ sealed interface Page {
     data class OwnList(val id: String) : Page
     data object RadioPage : Page; data object ConcertsPage : Page; data object Studio : Page; data object Rotation : Page; data object SettingsPage : Page
     data object Licences : Page
-    data object HomeEdit : Page; data object PlayerEdit : Page; data object BarEdit : Page
+    data object HomeEdit : Page; data object PlayerEdit : Page; data object BarEdit : Page; data object MomentsPage : Page
     data object Accounts : Page
     /** Another song in the place of one that an import got wrong. */
     data class Rematch(val list: String, val wrong: Track) : Page
@@ -265,6 +266,26 @@ sealed interface Page {
     data class ImportPage(val link: String = "") : Page
 }
 val Tabs = listOf(Page.Home, Page.Explore, Page.Mine)
+
+/** Another song, heard for as long as a finger rests on it. */
+class Peek(private val app: Phazr) { var id by mutableStateOf<String?>(null); private set; private var job: Job? = null
+    fun start(t: Track) { stop(); id = t.id; app.platform.tick(); job = app.scope.launch { try { val s = app.streams.of(t, false); val at = app.player.best(t); app.player.taste(Playable(t, s), at) } catch (e: CancellationException) { throw e } catch (_: Exception) { id = null; app.say("This song can't be previewed right now") } } }
+    fun stop() { job?.cancel(); job = null; id = null; app.player.taste(null) } }
+
+/** Finds the songs for the way that was steered, and more of them as long as it is kept. */
+class Guide(private val app: Phazr) { var course by mutableStateOf(Course()); private set; var busy by mutableStateOf(false); private set; private var job: Job? = null; private var found: Pair<String, List<Track>>? = null
+    init { app.scope.launch { app.player.queue.map { q -> q.from == Steer.NAME && q.upNext.size < 5 }.distinctUntilChanged().collectLatest { low -> if (low && !busy) { val l = songs(course, 15, more = true); app.player.steerOn(l) } } }
+        // What was heard for a while is measured: that is how the songs at hand become known.
+        app.scope.launch { app.player.queue.map { it.current }.distinctUntilChangedBy { it?.id }.collectLatest { t -> if (t == null || t.live) return@collectLatest; delay(25_000); runCatching { app.player.feel(t) }.onFailure { if (it is CancellationException) throw it } } } }
+    /** Listens into the songs that are here already. */
+    suspend fun learn() { val d = app.library.data.value; val l = (app.player.queue.value.upNext.take(25) + d.liked.take(60)).distinctBy { it.id }.filter { it.id !in d.feel }; for (t in l) { val here = withContext(Dispatchers.IO) { app.streams.here(t) }; if (here) runCatching { app.player.feel(t) }.onFailure { if (it is CancellationException) throw it } } }
+    fun go(c: Course) { course = c; job?.cancel(); busy = true; job = app.scope.launch { try { val l = songs(c, 25); if (l.isEmpty()) app.say("Play or like a few songs first, then steer") else app.player.steer(l) } finally { busy = false } } }
+    fun stop() { job?.cancel(); course = Course(); app.player.straight() }
+    private suspend fun songs(c: Course, n: Int, more: Boolean = false): List<Track> { val q = app.player.queue.value; val d = app.library.data.value; val now = q.current; val gone = (q.tracks.take(q.index + 1).takeLast(30) + (if (more) q.upNext else emptyList()) + d.recent.take(8)).mapTo(HashSet()) { it.id }
+        val taste = withContext(Dispatchers.Default) { app.library.taste() }; val mine = withContext(Dispatchers.Default) { (d.liked + d.playlists.flatMap { it.tracks } + d.recent + Smart.list("most", d, app.library.history.value)).distinctBy { it.id }.filter { !it.live && it.id !in gone && !taste.unwanted(it) } }
+        val seed = (if (more) q.tracks.lastOrNull { it.source == Source.YouTube } else now?.takeIf { it.source == Source.YouTube })?.id ?: taste.seeds(1).firstOrNull()
+        val far = if (c.fresh < 0.05f || seed == null) emptyList() else found?.takeIf { it.first == seed }?.second ?: runCatching { withTimeout(9000) { withContext(Dispatchers.Default) { val a = YtMusic.radio(seed); a.tracks + (a.next?.let { k -> runCatching { YtMusic.radioMore(k).tracks }.getOrDefault(emptyList()) } ?: emptyList()) } } }.onFailure { if (it is CancellationException && it !is TimeoutCancellationException) throw it }.getOrDefault(emptyList()).also { if (it.isNotEmpty()) found = seed to it }
+        return withContext(Dispatchers.Default) { val new = Twins.missing(far.filter { !taste.known(it) && it.id !in gone && !taste.unwanted(it) }, mine + listOfNotNull(now)); Steer.pick(mine, new, c, n, d.feel, taste::fits) } } }
 
 /** Where the user is. Each tab remembers its own way in. */
 class Nav {

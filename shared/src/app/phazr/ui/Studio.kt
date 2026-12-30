@@ -141,6 +141,7 @@ private fun face(name: String) = when (name) { "Original" -> Icons.Rounded.Graph
     Column(Modifier.padding(horizontal = side), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Label("Between songs") ; Glassed {
         Knob("Crossfade", if (s.crossfade == 0) "Off: albums play without gaps" else "${s.crossfade} seconds", s.crossfade.toFloat(), 0f..12f, step = 1f) { v -> set { it.copy(crossfade = v.roundToInt()) } }
+        Toggle("Perfect blend", "Finds the best place to go from one song into the next, on the beat where it can. Songs of one album keep their own seams", s.blend) { set { it.copy(blend = !it.blend) } }
         Toggle("Skip silence", "Cuts long pauses inside songs", s.skipSilence) { set { it.copy(skipSilence = !it.skipSilence) } }
         Toggle("Endless music", "When the queue ends, similar songs follow", q.autoplay) { app.library.settings { it.copy(autoplay = !it.autoplay) } }
         }; Label("Output"); Glassed {

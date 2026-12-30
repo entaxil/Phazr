@@ -37,6 +37,7 @@ import app.phazr.data.*
             Column(Modifier.weight(1f)) { T(s.label, Type.head); T(if (signed) "Signed in" else "Not signed in", Type.small, color = if (signed) p.accent else p.soft) }
             if (signed) { RoundB(Icons.Rounded.Refresh, "Load the lists again", 44.dp, 21.dp) { a.refresh(s) }; Pill("Sign out") { a.signOut(s); chosen = emptySet() } } }
         st.wrong[s]?.let { T(it, Type.small, color = p.accent, lines = 6) }
+        LinkIn(s)
         if (!signed) { if (s == MusicAccount.YouTube) { if (app.platform.signsIn) { T("Google's own sign-in opens in a window. If it refuses a passkey, choose Try another way.", Type.small, color = p.soft, lines = 4); Pill("Sign in with Google", Icons.Rounded.Person, true, true) { app.platform.signInYouTube() } } else T("Signing in is offered in the Android app.", Type.small, color = p.soft, lines = 2) } else SpotifySteps(busy) }
         else if (busy && lists == null) Busy()
         else if (lists != null) { val work = st.work != null
@@ -54,8 +55,18 @@ import app.phazr.data.*
                 if (on && d.liked.isNotEmpty()) Pill("Send the likes I already have", Icons.Rounded.Favorite) { menu(Menu.Ask("Send your likes?", "Up to ${d.liked.size} songs will be added to Liked songs in your YouTube Music account. This can take a few minutes.", "Send") { a.sendLikes() }) } } }
     } }
 
-@Composable private fun SpotifySteps(busy: Boolean) { val app = LocalApp.current; val p = paint; var id by remember { mutableStateOf(app.accounts.clientId) }
-    T("Spotify wants a personal app to have its own key. You make it once:", Type.small, color = p.soft, lines = 3)
+/** The short way: a public playlist comes along with its link alone. */
+@Composable private fun LinkIn(s: MusicAccount) { val spot = s == MusicAccount.Spotify; val app = LocalApp.current; val p = paint; var text by remember { mutableStateOf("") }; var wrong by remember { mutableStateOf(false) }
+    fun go() { val l = if (spot) Import.spotifyLink(text) else Import.youtubeLink(text); if (l == null) wrong = true else { text = ""; app.nav.go(Page.ImportPage(l)) } }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { T("Import with a link", Type.item); T(if (spot) "Works with public playlists and albums, without signing in. In Spotify, choose Share, then Copy link." else "Works with public and unlisted playlists from YouTube and YouTube Music, without signing in. Choose Share there, then Copy link.", Type.small, color = p.soft, lines = 4)
+        Field(text, if (spot) "Paste a Spotify link" else "Paste a YouTube link", Modifier.fillMaxWidth(), Icons.Rounded.Link, action = androidx.compose.ui.text.input.ImeAction.Done, onDone = ::go) { text = it; wrong = false }
+        if (wrong) T(if (text.isBlank()) "Paste a link first" else if (spot) "That isn't a link to a Spotify playlist or album" else "That isn't a link to a YouTube playlist that others can open", Type.small, color = p.accent, lines = 2)
+        Pill("Import playlist", Icons.Rounded.Download, true, true) { go() }
+        Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(1.dp).background(p.line)) } }
+
+@Composable private fun SpotifySteps(busy: Boolean) { val app = LocalApp.current; val p = paint; var id by remember { mutableStateOf(app.accounts.clientId) }; var open by remember { mutableStateOf(id.isNotEmpty()) }
+    if (!open && !busy) { T("Private playlists and liked songs need a sign-in, and a Spotify account with Premium.", Type.small, color = p.soft, lines = 3); Pill("Sign in with Spotify", Icons.Rounded.Person) { open = true }; return }
+    T("For private playlists and liked songs, Spotify wants a personal app to have its own key, and only accepts one from an account with Premium. You make it once:", Type.small, color = p.soft, lines = 4)
     @Composable fun step(n: Int, text: String) = Row { T("$n", Type.item, Modifier.width(24.dp), p.accent); T(text, Type.small, Modifier.weight(1f), lines = 6) }
     step(1, "Open the Spotify dashboard, sign in and choose Create app. Name it as you like and tick Web API.")
     step(2, "Under Redirect URIs add exactly ${Accounts.REDIRECT} and save.")

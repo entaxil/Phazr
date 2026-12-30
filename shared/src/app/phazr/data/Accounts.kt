@@ -43,10 +43,11 @@ class Accounts(
     }
     /** The browser came back. Only an answer to our own question counts. */
     fun returned(address: String): Boolean {
-        if (!address.startsWith("$REDIRECT?")) return false
-        val q = address.substringAfter('?').substringBefore('#').split('&').associate { it.substringBefore('=') to java.net.URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") }
+        // Spotify and some browsers put a slash behind the address before they add their answer.
+        val said = BACK.matchEntire(address.trim())?.groupValues?.get(1) ?: return false
+        val q = said.substringBefore('#').split('&').filter { it.isNotEmpty() }.associate { it.substringBefore('=') to java.net.URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") }
         val waiting = secret(PENDING)?.split(' ') ?: return true
-        if (waiting.size != 2 || q["state"] != waiting[0]) return true
+        if (waiting.size != 2 || q["state"] != waiting[0]) { fail(MusicAccount.Spotify, "That answer belongs to an earlier try. Press Sign in with Spotify once more."); return true }
         keep(PENDING, null)
         val code = q["code"]; if (code == null) { fail(MusicAccount.Spotify, if (q["error"] == "access_denied") "You turned the sign-in down." else "Spotify refused the sign-in (${q["error"]})."); return true }
         scope.launch { attempt(MusicAccount.Spotify) {
@@ -75,7 +76,7 @@ class Accounts(
                 r.code in 200..299 -> return withContext(Dispatchers.Default) { json.parseToJsonElement(r.body) }
                 r.code == 401 && !anew -> anew = true
                 r.code == 429 && waits < 4 -> { waits++; delay((r.after ?: 3).coerceIn(1, 60) * 1000L) }
-                r.code == 403 -> throw IOException(json.runCatching { parseToJsonElement(r.body) }.getOrNull().at("error", "message").str?.let { "Spotify says: $it" } ?: "Spotify doesn't let this app read that list")
+                r.code == 403 -> throw IOException(refused(r.body))
                 r.code >= 500 && waits < 3 -> { waits++; delay(1000L * waits) }
                 else -> throw HttpError(r.code, "https://api.spotify.com/")
             }
@@ -164,11 +165,18 @@ class Accounts(
 
     companion object {
         const val REDIRECT = "phazr-login://callback"; const val DASHBOARD = "https://developer.spotify.com/dashboard"
+        private val BACK = Regex("phazr-login://callback/?(?:\\?(.*))?", RegexOption.IGNORE_CASE)
         private const val SCOPES = "playlist-read-private playlist-read-collaborative user-library-read"
         private const val CLIENT = "spotify.client"; private const val REFRESH = "spotify.refresh"; private const val PENDING = "spotify.pending"; private const val COOKIE = "youtube.cookie"; private const val LIKED = "liked"
         private fun url64(b: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(b)
         internal fun random(bytes: Int) = url64(ByteArray(bytes).also { SecureRandom().nextBytes(it) })
         internal fun challenge(verifier: String) = url64(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
+        /** Why Spotify said no. It answers in plain words or in JSON; the two common reasons are put so that one knows what to do. */
+        internal fun refused(body: String): String { val said = (json.runCatching { parseToJsonElement(body) }.getOrNull().at("error", "message").str ?: body).trim().takeIf { it.isNotEmpty() && '<' !in it && '{' !in it }?.take(220)
+            return when { said == null -> "Spotify refused to share your playlists. You can still import a public playlist with its link."
+                "premium" in said.lowercase() -> "Spotify only shares playlists when the account that made the key has Premium. You can still import a public playlist with its link."
+                "not registered" in said.lowercase() || "not be registered" in said.lowercase() -> "This Spotify account can't use that key yet. Add it under User Management in the Spotify dashboard, or import a public playlist with its link."
+                else -> "Spotify says: $said" } }
         /** One row of a list. The field has been called "track" and "item"; episodes and files of the user's own are left out. */
         internal fun song(row: JsonElement): Import.Wanted? { val t = row["item"].takeIf { it["name"].str != null } ?: row["track"].takeIf { it["name"].str != null } ?: return null; if (t["type"].str.let { it != null && it != "track" }) return null
             val title = t["name"].str?.trim()?.ifEmpty { null } ?: return null; return Import.Wanted(title, t["artists"].list.mapNotNull { it["name"].str }.joinToString(", "), ((t["duration_ms"].long ?: 0) / 1000).toInt()) }

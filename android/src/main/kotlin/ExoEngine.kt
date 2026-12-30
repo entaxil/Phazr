@@ -174,7 +174,7 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
         val out = if (deck.pure) exact.to?.let { "exact to $it" } ?: "untouched" else if (sound.flat) "flat" else "studio on"; return listOfNotNull(kind, "${f.sampleRate / 1000.0} kHz".replace(".0 ", " "), now?.track?.quality?.let { Regex("\\d+-bit").find(it)?.value }, out).joinToString(" • ") }
 
     override fun load(p: Playable?, startMs: Long, play: Boolean) {
-        val same = p != null && deck.next?.let { it.track.id == p.track.id && it.stream == p.stream } == true
+        way = null; val same = p != null && deck.next?.let { it.track.id == p.track.id && it.stream == p.stream } == true
         other?.exo?.let { it.stop(); it.volume = 0f }; fadeMs = 0; after = null; now = p; broke = 0; deck.measure(deck.mine)
         if (p == null) { want = false; deck.exo.stop(); deck.exo.clearMediaItems(); deck.mine = null; unfocus(); listener?.changed(); return }
         val pure = sound.pure && p.track.lossless
@@ -183,7 +183,26 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
         if (deck.pure != pure || stale) { stale = false; deck.close(); deck = Deck(pure) }
         want = play && focus(); volume(); deck.load(p, startMs, want); tick(); listener?.changed()
     }
+    // ---- one song into the next, where it suits them best
+    private var way: Blend? = null
+    override fun blend(b: Blend?) { if (b != null && deck.pure && exact.to != null) return; val was = way; way = b; if (was != b && after != null && fadeMs == 0L) stageNext(); tick() }
+    /** The file of a song that is here in full. */
+    private fun file(t: Track): Any? { listOf(now, after).firstOrNull { it?.track?.id == t.id }?.let { p -> if (p.stream.local) return p.stream.url; names[p.stream.url]?.let { cache.finished(it) }?.let { return it } }; return if (t.source == app.phazr.data.Source.File) t.id else cache.finished(key(t)) }
+    override suspend fun shape(t: Track, from: Long, ms: Long): FloatArray? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { val f = file(t) ?: return@runCatching null; Loudness.read(c, f, from.coerceAtLeast(0), ms) }.getOrNull() }
+
+    // ---- a taste of another song
+    private var hushed = false; private var taster: ExoPlayer? = null; private var tasted: Playable? = null; private var lend = false; private var rise = 0f
+    override fun hush(on: Boolean) { hushed = on; if (on) { deck.exo.playWhenReady = false; finishFade() } else if (want) { deck.exo.playWhenReady = true; tick() } }
+    private val swell = object : Runnable { override fun run() { val e = taster ?: return; val up = tasted != null; rise = (rise + if (up) (if (e.isPlaying) 0.08f else 0f) else -0.2f).coerceIn(0f, 1f); e.volume = gain * duck * rise; if (!up && rise <= 0f) { e.stop(); e.clearMediaItems(); main.postDelayed(quit, 20_000) } else if (up && rise < 1f || !up) main.postDelayed(this, 25) } }
+    private val quit = Runnable { if (tasted == null) { taster?.release(); taster = null } }
+    override fun taste(p: Playable?, ms: Long) { main.removeCallbacks(swell); main.removeCallbacks(quit); tasted = p
+        if (p == null) { if (lend) { lend = false; if (!want) unfocus() }; if (taster != null) main.post(swell); return }
+        if (!has) { lend = true; if (!focus()) return }
+        val e = taster ?: ExoPlayer.Builder(c, DefaultRenderersFactory(c), sources).setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(4_000, 12_000, 150, 500).setPrioritizeTimeOverSizeThresholds(true).build()).build().also { taster = it; it.setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false) }
+        rise = 0f; e.volume = 0f; e.setMediaItem(item(p), ms); e.prepare(); e.playWhenReady = true; main.post(swell) }
+
     override fun next(p: Playable?) {
+        if (p == null || p.track.id != after?.track?.id) way = null
         after = p
         // During A -> B the spare deck still belongs to A. Keep only the latest
         // queue choice until A has been retired, even if C is already cached.
@@ -194,7 +213,8 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
         val pure = p != null && sound.pure && p.track.lossless
         // Songs that fade into each other need the second player, all others follow without a gap in the first.
         if (p != null && pure != deck.pure && exact.to != null) { deck.follow(null); after = null; return } // it opens when this one has ended: the DAC takes one sound at a time
-        if (p != null && (fade > 0 && now?.track?.live != true || pure != deck.pure)) { deck.follow(null); val o = other?.takeIf { it.pure == pure } ?: run { other?.close(); Deck(pure).also { other = it } }; o.exo.volume = 0f; o.load(p, 0, false) } else deck.follow(if (now?.stream?.local == true && now?.track?.source == Source.File) p else null)
+        val w = way
+        if (p != null && (w != null || fade > 0 && now?.track?.live != true || pure != deck.pure)) { deck.follow(null); val o = other?.takeIf { it.pure == pure } ?: run { other?.close(); Deck(pure).also { other = it } }; o.exo.volume = 0f; o.load(p, w?.inAt ?: 0, false) } else deck.follow(if (now?.stream?.local == true && now?.track?.source == Source.File) p else null)
     }
     private fun finishFade() {
         if (fadeMs == 0L) return
@@ -210,21 +230,25 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
         }
         if (after != null) stageNext()
     }
-    private fun swap(ms: Long) { val a = after ?: return; val o = other ?: return; val old = deck; deck = o; other = old; now = a; after = null; fadeMs = ms; fadeFrom = android.os.SystemClock.elapsedRealtime(); if (ms > 0) deck.exo.volume = 0f else volume(); deck.exo.playWhenReady = want; listener?.advanced() }
+    private fun swap(ms: Long) { val a = after ?: return; val o = other ?: return; val old = deck; deck = o; other = old; now = a; after = null; way = null; fadeMs = ms; fadeFrom = android.os.SystemClock.elapsedRealtime(); if (ms > 0) deck.exo.volume = 0f else volume(); deck.exo.playWhenReady = want; listener?.advanced() }
     private val beat = Runnable { tick() }
     /** Whether both songs are here is a question for the disk, and the disk is never asked on the thread that moves the screen. */
     private var looked = 0L; private val disk = java.util.concurrent.Executors.newSingleThreadExecutor()
     private fun join(n: Playable) { val t = android.os.SystemClock.elapsedRealtime(); if (t - looked < 1000) return; looked = t; val a = now
-        disk.execute { if (whole(a) && whole(n)) main.post { if (now === a && after === n && deck.next == null && fadeMs == 0L && fade == 0) deck.follow(n) } } }
+        disk.execute { if (whole(a) && whole(n)) main.post { if (now === a && after === n && deck.next == null && fadeMs == 0L && fade == 0 && way == null) deck.follow(n) } } }
     private fun tick() {
         main.removeCallbacks(beat); if (!want) return; if (fadeMs == 0L) look()
         // Once all of this song and of the next is here, they follow each other without a gap.
-        after?.let { n -> if (deck.next == null && fadeMs == 0L && fade == 0 && (sound.pure && n.track.lossless) == deck.pure && now?.track?.live != true && !n.track.live) join(n) }
-        val a = after; val o = other; val left = (now?.track?.expectedEnd(durationMs) ?: durationMs) - positionMs; val f = fade * 1000L
+        after?.let { n -> if (deck.next == null && fadeMs == 0L && fade == 0 && way == null && (sound.pure && n.track.lossless) == deck.pure && now?.track?.live != true && !n.track.live) join(n) }
+        if (hushed) return
+        val a = after; val o = other; val w = way; val left = (now?.track?.expectedEnd(durationMs) ?: durationMs) - positionMs; val f = fade * 1000L
         if (fadeMs > 0 && o != null) { val x = ((android.os.SystemClock.elapsedRealtime() - fadeFrom).toFloat() / fadeMs).coerceIn(0f, 1f); deck.exo.volume = gain * duck * sin(x * PI.toFloat() / 2); o.exo.volume = gain * duck * cos(x * PI.toFloat() / 2); if (x >= 1f) finishFade() }
+        // Past the place by hand: the songs go over as they always do.
+        else if (w != null && positionMs > w.outAt + 700) { way = null; stageNext() }
+        else if (w != null && a != null && o != null && o.mine === a) { if (want && deck.exo.isPlaying && positionMs >= w.outAt && o.exo.playbackState == androidx.media3.common.Player.STATE_READY) swap(w.ms) }
         else if (a != null && o != null && o.mine === a && durationMs > 0) { val span = if (durationMs > f * 3) f else 0L
             if (want && deck.exo.isPlaying && left in 0L..max(span, 60) && o.exo.playbackState == androidx.media3.common.Player.STATE_READY) swap(max(span, 40)) }
-        main.postDelayed(beat, if (fadeMs > 0 || left < f + 1500) 25 else 300)
+        main.postDelayed(beat, if (fadeMs > 0 || left < f + 1500 || w != null && w.outAt - positionMs < 1500) 25 else 300)
     }
     override fun play() { if (now == null) return; if (!focus()) return; want = true; if (deck.exo.playbackState == androidx.media3.common.Player.STATE_IDLE) deck.exo.prepare(); deck.exo.playWhenReady = true; if (fadeMs > 0) other?.exo?.playWhenReady = true; tick(); listener?.changed() }
     override fun pause() { want = false; paused = false; hold(); listener?.changed() }
@@ -239,7 +263,7 @@ class ExoEngine(private val c: Context, private val cache: SongCache, private va
     private fun reopen() { val p = now ?: return; if (!deck.pure) return; val at = positionMs; val on = want; val n = after; stale = true; load(p, at, on); n?.let { next(it) } }
     private val plugged = object : android.media.AudioDeviceCallback() { override fun onAudioDevicesAdded(d: Array<out android.media.AudioDeviceInfo>) { if (sound.exact && deck.pure && exact.to == null && d.any { x -> ExactOutput.usb(am).any { it.id == x.id } }) reopen() } }
     init { if (android.os.Build.VERSION.SDK_INT >= 34) am.registerAudioDeviceCallback(plugged, main) }
-    override fun release() { am.unregisterAudioDeviceCallback(plugged); main.removeCallbacks(beat); deck.close(); other?.close(); unfocus() }
+    override fun release() { am.unregisterAudioDeviceCallback(plugged); main.removeCallbacks(beat); main.removeCallbacks(swell); main.removeCallbacks(quit); taster?.release(); taster = null; deck.close(); other?.close(); unfocus() }
 
     // ---- calls, navigation and other apps
     private var paused = false; private var has = false

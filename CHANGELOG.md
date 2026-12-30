@@ -2,6 +2,46 @@
 
 What is new in each version of Phazr, the newest first. The app reads this file: when it offers an update, it shows everything from the version you have up to the new one.
 
+## 1.9.2 (2026-12-30)
+
+### New
+- Import a public Spotify playlist or album by pasting its link in Accounts, without signing in
+- The same for YouTube and YouTube Music playlists
+
+### Fixed
+- When Spotify refuses to share your playlists, Phazr now says why and what you can do
+
+## 1.9.1 (2026-12-30)
+
+### Fixed
+- Signing in with Spotify no longer ends with "This link can't be opened here"
+- Clearer steps and messages when a Spotify sign-in doesn't work
+
+## 1.9.0 (2026-12-30)
+
+### Steer
+- Move two sliders, Familiar to New and Calm to Energetic, and the next songs change while yours keeps playing
+- Go back to your own list at any time
+
+### Peek and Moments
+- Hold a cover in Up next to hear the song at its best part, then let go to return to yours
+- Tap the star to save the part of a song you love, then jump to it, loop it, or play all your moments in a row
+
+### Living lock screen
+- Covers follow your finger as you swipe to the next song
+- A live wave in the cover's colours moves with the music
+- Optional lyric line over the cover
+- A matching lock screen for the Material 3 theme
+
+### Perfect blend
+- Optional: finds the best place to go from one song into the next, on the beat where it can (Studio, Playback)
+
+### Fixed
+- Shuffle plays every song in a list once before any song comes back, then starts a new round in a new order
+- Playing a song or pressing Play in a shuffled list no longer turns shuffle off
+- Picking a song from Up next no longer skips the ones before it
+- A shuffled list keeps going round instead of moving on to other music
+
 ## 1.8.0 (2026-12-29)
 
 ### Material 3

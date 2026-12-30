@@ -50,6 +50,13 @@ interface Engine {
     fun seek(ms: Long)
     /** The sound is here and yet nothing is heard: the player is opened anew at the same place. */
     fun again() {}
+    /** How this song goes over into the next one that was handed over; null: as the settings have it. */
+    fun blend(b: Blend?) {}
+    /** Loudness of a stretch of a song that is here, [Blend.RATE] readings a second in dB; null when it can't be had. */
+    suspend fun shape(t: Track, from: Long, ms: Long): FloatArray? = null
+    /** The song holds its breath without giving up its place, while another one is tasted. */
+    fun hush(on: Boolean) {}
+    fun taste(p: Playable?, ms: Long = 0) {}
     fun volume(v: Float)
     fun sound(s: SoundSettings)
     fun level(track: Track, lufs: Double?)
@@ -68,8 +75,10 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     private val _queue = MutableStateFlow(QueueState()); val queue: StateFlow<QueueState> = _queue
     private val _state = MutableStateFlow(PlayState()); val state: StateFlow<PlayState> = _state
     private var order: List<Track> = emptyList()
-    /** The songs that have had their turn in this queue; the next time round, made ready when the end is near; and whether [order] is the whole list. */
-    private val had = HashSet<String>(); private var round: List<Track>? = null; private var whole = false; private var thinning: Job? = null
+    /** The songs that have had their turn in this queue, and the next time round of a queue that is repeated. */
+    private val had = HashSet<String>(); private var round: List<Track>? = null; private var thinning: Job? = null
+    /** A list in random order goes round and round; the same recording under a second address, which is left out; and what sounded last, the latest at the end. */
+    private var loop = false; private var doubles: Set<String> = emptySet(); private val lately = ArrayList<String>()
     private var station: String? = null; private var stationSeed: String? = null
     private var loading: Job? = null; private var preparing: Job? = null; private var growing: Job? = null; private var sleeping: Job? = null
     private var prepared: Pair<String, Stream>? = null
@@ -97,12 +106,15 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         engine.listener = this
         engine.sound(library.data.value.sound); engine.volume(library.data.value.settings.volume)
         scope.launch { library.data.map { it.sound }.distinctUntilChanged().drop(1).collect { old -> engine.sound(old) } }
-        library.data.value.let { d -> if (d.queue.isNotEmpty()) { _queue.value = QueueState(d.queue, d.queueIndex.coerceIn(d.queue.indices), d.queueFrom, shuffled = d.queueShuffled, repeat = d.repeat, once = d.queueOnce); order = d.queue; d.queue.take(d.queueIndex + 1).mapTo(had) { it.id }; resting = d.queuePosition; rest = true } }
+        library.data.value.let { d -> if (d.queue.isNotEmpty()) { _queue.value = QueueState(d.queue, d.queueIndex.coerceIn(d.queue.indices), d.queueFrom, shuffled = d.queueShuffled, repeat = d.repeat, once = d.queueOnce); order = d.queue
+            // A list in random order is known by its name: the part of it that was not kept with the queue comes from there.
+            if (d.queueShuffled && !d.queueOnce) { loop = d.queueLoops; (if (d.queueFrom == LIKED) d.liked else d.playlists.firstOrNull { it.name == d.queueFrom }?.tracks)?.takeIf { l -> loop && l.any { it.id == _queue.value.current?.id } }?.let { order = it } }
+            if (loop) _queue.value.current?.let { had += it.id } else d.queue.take(d.queueIndex + 1).mapTo(had) { it.id }; d.queue.take(d.queueIndex + 1).mapTo(lately) { it.id }; resting = d.queuePosition; rest = true } }
         // Counts what is really heard, and looks ahead.
         scope.launch { var n = 0; while (isActive) { delay(1000)
             // A short underrun may end between engine notifications. Reconcile the
             // spinner without interfering with a pending source change or a retry.
-            if (coming != null || rest) continue
+            if (coming != null || rest || tasting) continue
             if (_state.value.waiting && !engine.waiting) sync()
             val at = engine.positionMs
             val stuck = engine.playing && at == lastPosition && (engine.waiting || queue.value.current?.live == false)
@@ -116,24 +128,72 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
                 queue.value.current?.let { failed(it, "Playback stalled. Press play to reconnect.") }
                 continue
             }
-            if (engine.playing && !engine.waiting && !stuck) { heard += 1000; if (heard >= 10_000 && at > retryPoint + 8000L) { retried = null; outage = 0L; tries = 0; skipped = 0 }; count(); queue.value.current?.let { Heard.mark(it.id, positionMs, durationMs, Meter.take()) }; ahead() ; if (++n % 10 == 0) remember() } } }
+            if (engine.playing && !engine.waiting && !stuck) { heard += 1000; if (heard >= 10_000 && at > retryPoint + 8000L) { retried = null; outage = 0L; tries = 0; skipped = 0 }; count(); queue.value.current?.let { Heard.mark(it.id, positionMs, durationMs, Meter.take()) }; ahead(); mingle(); if (++n % 10 == 0) remember() } } }
     }
+
+    // ---- moments, a taste of other songs, and how one song goes over into the next
+    private val _circle = MutableStateFlow<Moment?>(null); /** The stretch that is played over and over. */ val circle: StateFlow<Moment?> = _circle
+    /** The stretches of a reel, by the very entry of the queue they belong to. */
+    private var clips: java.util.IdentityHashMap<Track, Moment>? = null; private var reel: java.util.IdentityHashMap<Track, Moment>? = null; private var watching: Job? = null
+    private fun clip(): Moment? = clips?.let { m -> _queue.value.current?.let { m[it] } }
+    /** All these stretches one after the other. */
+    fun playMoments(l: List<Moment>, at: Int = 0) { if (l.isEmpty()) return; val own = l.map { it.track.copy() to it }; reel = java.util.IdentityHashMap<Track, Moment>().apply { own.forEach { (t, m) -> put(t, m) } }; play(own.map { it.first }, at, "Moments", once = true) }
+    fun circle(m: Moment?) { if (m != null && _queue.value.current?.id != m.track.id) return; _circle.value = m; if (m != null) { seek(m.at); mixed = null; engine.blend(null) }; watch() }
+    private fun watch() { if (watching?.isActive == true || _circle.value == null && clips == null) return
+        watching = scope.launch { while (_circle.value != null || clips != null) { delay(80); if (coming != null || rest || tasting || !engine.playing) continue; val at = engine.positionMs
+            val c = _circle.value; if (c != null) { if (at >= c.at + c.length || at < c.at - 1500) engine.seek(c.at); continue }
+            val m = clip() ?: continue; val left = m.at + m.length - at; val v = library.data.value.settings.volume
+            if (left <= 0) { if (following() != null) next(false) else { pause(); engine.volume(v); seek(m.at) } } else engine.volume(if (left < 700) v * left / 700f else v) } } }
+    private var tasting = false
+    /** Lets another song be heard for a moment; with null this one goes on where it was. */
+    fun taste(p: Playable?, ms: Long = 0) { if (p == null && !tasting) return; if (!tasting) engine.hush(true); tasting = p != null; engine.taste(p, ms); if (p == null) engine.hush(false) }
+    /** Where a song is at its best: a moment of one's own, or its loudest stretch, as far as that is known. */
+    suspend fun best(t: Track): Long { library.data.value.moments.firstOrNull { it.track.id == t.id }?.let { return it.at }; val long = (t.seconds.takeIf { it > 0 } ?: 200) * 1000L
+        val h = Heard.of(t.id); if (h.count { it > 0f } > Heard.N * 0.6f) { val w = (Heard.N * 12_000L / long).toInt().coerceIn(2, 40); val i = (Heard.N / 10..(Heard.N * 0.85f).toInt() - w).maxByOrNull { k -> var s = 0f; for (x in k until k + w) s += h[x]; s }; if (i != null) return long * i / Heard.N }
+        val found = withTimeoutOrNull(500) { (0 until 7).mapNotNull { k -> val at = long * (22 + k * 8) / 100; engine.shape(t, at, 800)?.let { at to it.average() } }.maxByOrNull { it.second } }
+        return found?.first?.minus(1000)?.coerceAtLeast(0) ?: (long * 35 / 100) }
+    /** How lively a song is, measured once when it is here. */
+    suspend fun feel(t: Track): Float? { library.data.value.feel[t.id]?.let { return it }; val long = (t.seconds.takeIf { it > 0 } ?: 200) * 1000L; val a = engine.shape(t, long * 38 / 100, 20_000) ?: return null; return Blend.energy(a).also { library.felt(t.id, it) } }
+    private var mixing: Job? = null; private var mixed: String? = null
+    /** Looks for the best place to go over into the next song, once both are here. Songs of one album keep the seam they were given. */
+    private fun mingle() { val c = _queue.value.current ?: return; if (!library.data.value.sound.blend) { if (mixed != null) { mixed = null; engine.blend(null) }; return }
+        val n = following() ?: return; val long = durationMs; val pair = c.id + n.id; if (mixed == pair || mixing?.isActive == true || c.live || n.live || c.id == n.id || clips != null || _circle.value != null || prepared?.first != n.id || long < 60_000 || _state.value.sleepAfterSong) return
+        if (c.album != null && (c.album.id != null && c.album.id == n.album?.id || c.album.name.isNotEmpty() && c.album.name == n.album?.name && c.artist == n.artist)) return
+        val at = positionMs; if (long - at < 14_000 || at < 5_000) return; val ticket = generation
+        mixing = scope.launch { val from = long - 30_000; val tail = engine.shape(c, from, 30_000); val head = if (tail == null) null else engine.shape(n, 0, 16_000); if (tail == null || head == null) { delay(6000); return@launch }
+            if (ticket != generation || following()?.id != n.id || prepared?.first != n.id) return@launch; mixed = pair; withContext(Dispatchers.Default) { Blend.plan(tail, from, head) }?.let { if (ticket == generation && mixed == pair) engine.blend(it) } } }
+    // ---- the way that was steered
+    private var astray: Pair<QueueState, Boolean>? = null
+    /** Other songs come next. The way it was going before is kept for [straight]. */
+    fun steer(l: List<Track>) { val q = _queue.value; if (q.current == null || l.isEmpty()) return; if (q.from != Steer.NAME) astray = q to loop; growing?.cancel(); thinning?.cancel(); station = null; stationSeed = null; loop = false; clips = null; _circle.value = null
+        _queue.value = q.copy(tracks = q.tracks.take(q.index + 1) + l, from = Steer.NAME, shuffled = false, once = false, repeat = Repeat.Off); order = _queue.value.tracks; again(); remember() }
+    fun steerOn(l: List<Track>) { val q = _queue.value; if (q.from != Steer.NAME || l.isEmpty()) return; _queue.value = q.copy(tracks = q.tracks + l); order = _queue.value.tracks; remember(); ahead() }
+    fun straight() { val q = _queue.value; val (was, round) = astray ?: return; astray = null; if (q.from != Steer.NAME) return; _queue.value = q.copy(tracks = q.tracks.take(q.index + 1) + was.upNext.filter { it.id != q.current?.id }, from = was.from, shuffled = was.shuffled, repeat = was.repeat, once = was.once); loop = round; order = was.tracks; refill(); again(); remember() }
+    val steered get() = astray != null
 
     // ---- starting
     fun play(tracks: List<Track>, at: Int = 0, from: String = "", shuffle: Boolean = false, station: String? = null, once: Boolean = false) {
         if (tracks.isEmpty()) return
-        this.station = station; stationSeed = null; growing?.cancel()
-        order = tracks; had.clear(); round = null; whole = true; thinning?.cancel()
-        val list = if (shuffle) { val f = tracks.getOrNull(at).takeIf { at > 0 }; listOfNotNull(f) + mixed(tracks - setOfNotNull(f), library.data.value.rounds[from].orEmpty()) } else tracks
-        leave(); retried = null; retryPoint = 0; _queue.value = QueueState(list, if (shuffle) 0 else at.coerceIn(tracks.indices), from, shuffle, if (once) Repeat.Off else _queue.value.repeat, once)
-        start(0); if (shuffle) thin()
+        // A song touched in the list that is being mixed, or Play pressed there, does not end the mixing.
+        val stays = !shuffle && !once && station == null && _queue.value.shuffled && from.isNotEmpty() && from == _queue.value.from && tracks.size > 1; val mix = shuffle || stays
+        this.station = station; stationSeed = null; growing?.cancel(); thinning?.cancel()
+        clips = reel; reel = null; astray = null; _circle.value = null; order = tracks; before = emptyList(); had.clear(); round = null; doubles = emptySet(); loop = mix && !once && station == null
+        val list = if (!mix) tracks else { val first = tracks.getOrNull(at).takeIf { at > 0 || stays }; val rest = tracks - setOfNotNull(first)
+            val done = if (loop) library.data.value.rounds[from].orEmpty() else emptySet(); val left = rest.filter { it.id !in done }
+            // Everything has had its turn: the count begins anew.
+            if (loop && left.isEmpty()) library.round(from, emptySet()); listOfNotNull(first) + spread(if (loop && (left.isNotEmpty() || first != null)) left else rest, if (first == null) 0 else 1) }
+        leave(); retried = null; retryPoint = 0; _queue.value = QueueState(list, if (mix) 0 else at.coerceIn(tracks.indices), from, mix, if (once) Repeat.Off else _queue.value.repeat, once)
+        start(0); if (mix) thin()
     }
+    /** The Play button of a list: from its first song, or on with the mix when this list is being mixed already. */
+    fun playAll(tracks: List<Track>, from: String) = _queue.value.let { q -> play(tracks, 0, from, shuffle = q.shuffled && !q.once && from.isNotEmpty() && q.from == from) }
     /** One song, and a station of songs like it behind. */
     fun playRadio(t: Track, from: String = "Station") {
         play(listOf(t), 0, from); if (t.source == Source.YouTube) grow()
     }
     private fun start(at: Long, play: Boolean = true) {
-        val t = _queue.value.current ?: return; val ms = if (t.live) 0L else at; mark(t)
+        val t = _queue.value.current ?: return; val ms = if (t.live) 0L else if (at == 0L) clip()?.at ?: 0L else at; mark(t); refill()
+        if (_circle.value?.track?.id != t.id) _circle.value = null; if (tasting) taste(null); if (clips != null) { engine.volume(library.data.value.settings.volume); watch() }
         reviving?.cancel(); reviving = null; generation++; stalled = 0; lastPosition = -1L; rest = false; coming = ms; heard = 0; counted = false; preparing?.cancel(); loading?.cancel()
         // The old song stops at once: the tap has an answer before the network has.
         engine.pause()
@@ -164,7 +224,9 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         if (i >= 0) jump(i, byHand) else if (byHand) grow { if (_queue.value.index < _queue.value.tracks.lastIndex) jump(_queue.value.index + 1) }
     }
     fun previous() { if (positionMs > 4000 && _queue.value.current?.live != true || _queue.value.index <= 0) { seek(0); resume() } else jump(_queue.value.index - 1) }
-    fun jump(i: Int, byHand: Boolean = true) { if (i !in _queue.value.tracks.indices) return; leave(); _queue.update { it.copy(index = i) }; retried = null; retryPoint = 0; begun = 0L; start(0) }
+    fun jump(i: Int, byHand: Boolean = true) { val was = _queue.value; if (i !in was.tracks.indices) return; leave()
+        // Chosen from further down the mix, a song comes forward: those before it still have their turn.
+        if (was.shuffled && byHand && i > was.index + 1) _queue.value = was.copy(tracks = was.tracks.toMutableList().apply { add(was.index + 1, removeAt(i)) }, index = was.index + 1) else _queue.update { it.copy(index = i) }; retried = null; retryPoint = 0; begun = 0L; start(0) }
     fun volume(v: Float) { engine.volume(v); library.settings { it.copy(volume = v) } }
     fun stop() { generation++; leave(); pause(); coming = null; engine.load(null, 0, false); _queue.value = QueueState(repeat = _queue.value.repeat); _state.value = PlayState(); rest = false; remember() }
 
@@ -183,26 +245,33 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         val q = _queue.value; val c = q.current ?: return
         _queue.value = if (q.shuffled) { val i = order.indexOfFirst { it.id == c.id }; if (i >= 0) q.copy(tracks = order, index = i, shuffled = false) else q.copy(shuffled = false) }
         // Songs of the list that were passed over by starting further down belong to the mix as well.
-        else { order = q.tracks; val before = q.tracks.take(q.index).filter { it.id in had }; val rest = q.tracks.take(q.index).filter { it.id !in had } + q.upNext
-            q.copy(tracks = before + c + mixed(rest, library.data.value.rounds[q.from].orEmpty() + had), index = before.size, shuffled = true, once = false) }
-        if (_queue.value.shuffled) { mark(c); thin() } else thinning?.cancel(); again(); remember()
+        else { order = q.tracks; had += c.id; doubles = emptySet(); loop = station == null && stationSeed == null; val before = q.tracks.take(q.index).filter { it.id in had && it.id != c.id }; val rest = (q.tracks.take(q.index).filter { it.id !in had } + q.upNext).filter { it.id != c.id }
+            q.copy(tracks = before + c + spread(if (loop) rest.filter { it.id !in done(q.from) } else rest, 0), index = before.size, shuffled = true, once = false) }
+        if (_queue.value.shuffled) { mark(c); refill(); thin() } else { thinning?.cancel(); loop = false }; again(); remember()
     }
-    /** Every song once before any comes again: first those that have not had their turn, then the others. */
-    private fun mixed(l: List<Track>, done: Set<String>): List<Track> { val (old, new) = l.partition { it.id in done }; return spread(new) + spread(old) }
-    /** The song that plays has had its turn. When all have, the list begins anew. */
-    private fun mark(t: Track) { had += t.id; val q = _queue.value; if (!q.shuffled || q.from.isEmpty() || t.live) return
-        val done = library.data.value.rounds[q.from].orEmpty() + t.id; library.round(q.from, if (whole && order.all { it.id in done }) emptySet() else done) }
+    private fun done(from: String): Set<String> = library.data.value.rounds[from].orEmpty() + had
+    /** The song that plays has had its turn. */
+    private fun mark(t: Track) { if (t.live) return; had += t.id; lately -= t.id; lately += t.id; val q = _queue.value; if (q.shuffled && loop && q.from.isNotEmpty()) library.data.value.rounds[q.from].orEmpty().let { if (t.id !in it) library.round(q.from, it + t.id) } }
+    /** A list in random order never runs out. Songs that are still without a turn come first; when there are none, the count begins anew and all of them come again, in a new order. */
+    private fun refill() { val q = _queue.value; if (!loop || !q.shuffled || q.once || q.upNext.isNotEmpty() || q.current == null) return
+        val all = order.filter { it.id !in doubles && !it.live }.distinctBy { it.id }; if (all.size < 2) return; val done = done(q.from); var left = all.filter { it.id !in done }
+        if (left.isEmpty()) { had.clear(); library.round(q.from, emptySet()); left = all }
+        val cut = (q.index - 60).coerceAtLeast(0); _queue.value = q.copy(tracks = q.tracks.drop(cut) + spread(left, 0), index = q.index - cut) }
     /** The same recording under two addresses counts as one song. Looked up on the side: a long list must not hold up the first song. */
-    private fun thin() { thinning?.cancel(); val q = _queue.value; val done = library.data.value.rounds[q.from].orEmpty() + had; val (old, new) = q.upNext.partition { it.id in done }; if (new.isEmpty()) return; val have = q.tracks.take(q.index + 1) + old
-        thinning = scope.launch { val keep = withContext(Dispatchers.Default) { Twins.missing(new, have) }.mapTo(HashSet()) { it.id }; val twins = new.mapNotNullTo(HashSet()) { t -> t.id.takeIf { it !in keep } }; if (twins.isEmpty() || !_queue.value.shuffled || _queue.value.from != q.from) return@launch
-            val next = following()?.id; _queue.update { x -> x.copy(tracks = x.tracks.filterIndexed { i, t -> i <= x.index || t.id !in twins }) }; had += twins; library.round(q.from, library.data.value.rounds[q.from].orEmpty() + twins); if (following()?.id != next) again(); remember() } }
-    /** The order of the next time round: a new one when songs are mixed, and never the same song twice in a row. */
-    private fun nextRound(q: QueueState): List<Track> = if (!q.shuffled || q.tracks.size < 2) q.tracks else round ?: spread(q.tracks).let { l -> if (l[0].id == q.current?.id) l.drop(1) + l[0] else l }.also { round = it }
+    private fun thin() { thinning?.cancel(); val from = _queue.value.from; val l = order; val (have, new) = done(from).let { d -> l.partition { it.id in d } }; if (new.isEmpty()) return
+        thinning = scope.launch { val keep = withContext(Dispatchers.Default) { Twins.missing(new, have) }.mapTo(HashSet()) { it.id }; val twins = new.mapNotNullTo(HashSet()) { t -> t.id.takeIf { it !in keep } }; twins -= had; if (twins.isEmpty() || !_queue.value.shuffled || _queue.value.from != from || order !== l) return@launch
+            doubles = twins; val next = following()?.id; _queue.update { x -> x.copy(tracks = x.tracks.filterIndexed { i, t -> i <= x.index || t.id !in twins }) }; refill(); if (following()?.id != next) again(); remember() } }
+    /** The order of the next time round of a queue that is repeated. */
+    private fun nextRound(q: QueueState): List<Track> = if (!q.shuffled || q.tracks.size < 2) q.tracks else round ?: spread(q.tracks, 0).also { round = it }
     private fun again(q: QueueState) { val l = nextRound(q); round = null; had.clear(); if (l !== q.tracks) _queue.value = q.copy(tracks = l) }
-    /** Shuffles, but keeps songs of one artist apart. */
-    private fun spread(l: List<Track>): List<Track> {
-        val left = l.shuffled().toMutableList(); val out = ArrayList<Track>(l.size)
-        while (left.isNotEmpty()) { val last = out.lastOrNull()?.artist; val i = left.indices.take(12).firstOrNull { left[it].artist != last } ?: 0; out += left.removeAt(i) }
+    /** Shuffles, keeps songs of one artist apart, and lets nothing come back soon: what sounded a moment ago waits until most of the others have been. [behind]: how many songs that have not begun yet come before these. */
+    private fun spread(l: List<Track>, behind: Int): List<Track> {
+        val n = l.size; val gap = if (n <= 6) maxOf(n - 1, 2) else (n * 3 + 4) / 5; val ago = HashMap<String, Int>(); if (n > 1) lately.takeLast(gap).asReversed().forEachIndexed { i, id -> ago[id] = i }
+        val left = l.shuffled().toMutableList(); val out = ArrayList<Track>(n)
+        while (left.isNotEmpty()) { val last = out.lastOrNull()?.artist; val here = out.size + behind; fun free(t: Track) = (ago[t.id] ?: gap) + here + 1 >= gap
+            var first = -1; var best = -1; var seen = 0
+            for (i in left.indices) { if (!free(left[i])) continue; if (first < 0) first = i; if (left[i].artist != last) { best = i; break }; if (++seen >= 12) break }
+            out += left.removeAt(if (best >= 0) best else first.coerceAtLeast(0)) }
         return out
     }
     /** The same song with better names or a better picture. */
@@ -222,19 +291,20 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         if (_queue.value.index < 0) return play(t)
         _queue.update { q -> val l = q.tracks.toMutableList(); l.addAll(at, t); q.copy(tracks = l) }; order = if (_queue.value.shuffled) order + t else _queue.value.tracks; again(); remember()
     }
-    fun remove(i: Int) { val q = _queue.value; if (i == q.index || i !in q.tracks.indices) return; order = order - q.tracks[i]; _queue.value = q.copy(tracks = q.tracks.filterIndexed { k, _ -> k != i }, index = if (i < q.index) q.index - 1 else q.index); again() }
+    fun remove(i: Int) { val q = _queue.value; if (i == q.index || i !in q.tracks.indices) return; order = order - q.tracks[i]; _queue.value = q.copy(tracks = q.tracks.filterIndexed { k, _ -> k != i }, index = if (i < q.index) q.index - 1 else q.index); refill(); again() }
     fun move(a: Int, b: Int) {
         val q = _queue.value; if (a !in q.tracks.indices || b !in q.tracks.indices) return
         val l = q.tracks.toMutableList(); l.add(b, l.removeAt(a)); val c = q.index
         _queue.value = q.copy(tracks = l, index = when { a == c -> b; a < c && b >= c -> c - 1; a > c && b <= c -> c + 1; else -> c }); if (!q.shuffled) order = l; again(); remember()
     }
     /** Empties what is still to come, and hands it back for [bring]. What was shuffled away does not come back by itself later on. */
-    fun clearUpNext(): List<Track> { val q = _queue.value; val gone = q.upNext; if (gone.isEmpty()) return gone; val kept = q.tracks.take(q.index + 1); if (q.shuffled) { val ids = kept.mapTo(HashSet()) { it.id }; order = order.filter { it.id in ids } }; _queue.value = q.copy(tracks = kept); again(); return gone }
+    fun clearUpNext(): List<Track> { val q = _queue.value; val gone = q.upNext; if (gone.isEmpty()) return gone; before = order; val kept = q.tracks.take(q.index + 1); if (q.shuffled) { val ids = kept.mapTo(HashSet()) { it.id }; order = order.filter { it.id in ids } }; loop = false; _queue.value = q.copy(tracks = kept); again(); return gone }
+    private var before: List<Track> = emptyList()
     /** Puts back what was cleared a moment ago. */
-    fun bring(l: List<Track>) { val q = _queue.value; if (q.index < 0 || l.isEmpty()) return; order = order + l; _queue.value = q.copy(tracks = q.tracks.take(q.index + 1) + l + q.upNext.filter { t -> l.none { it.id == t.id } }); again() }
+    fun bring(l: List<Track>) { val q = _queue.value; if (q.index < 0 || l.isEmpty()) return; if (before.isNotEmpty()) { val ids = l.mapTo(HashSet()) { it.id }; val now = order.mapTo(HashSet()) { it.id }; order = if (before.any { it.id in ids }) before + order.filter { t -> before.none { it.id == t.id } } + l.filter { t -> t.id !in now && before.none { it.id == t.id } } else order + l; before = emptyList() } else order = order + l; if (q.shuffled) loop = station == null && stationSeed == null; _queue.value = q.copy(tracks = q.tracks.take(q.index + 1) + l + q.upNext.filter { t -> l.none { it.id == t.id } }); again() }
 
     /** The next song changed: whatever was made ready no longer counts. */
-    private fun again() { round = null; preparing?.cancel(); preparing = null; prepared = null; engine.next(null); ahead() }
+    private fun again() { round = null; mixed = null; mixing?.cancel(); preparing?.cancel(); preparing = null; prepared = null; engine.next(null); ahead() }
     private fun following(): Track? { val q = _queue.value; return when { q.repeat == Repeat.One -> q.current; q.index < q.tracks.lastIndex -> q.tracks[q.index + 1]; q.repeat == Repeat.All -> nextRound(q).firstOrNull(); else -> null } }
     /** Gets the next song ready once this one is under way. */
     private fun ahead() {
@@ -249,7 +319,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
             currentCoroutineContext().ensureActive()
             if (ticket != generation || following()?.id != n.id || rest) return@launch
             prepared = n.id to s
-            engine.level(n, library.loudness(n.id)); engine.next(Playable(n, s))
+            engine.level(n, library.loudness(n.id)); if (clips == null) engine.next(Playable(n, s))
         }
         if (_queue.value.upNext.size < 4 && library.data.value.settings.autoplay && (station != null || stationSeed != null)) grow()
     }
@@ -262,7 +332,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
             val got = runCatching { withContext(Dispatchers.Default) { station?.let { YtMusic.radioMore(it) } ?: YtMusic.radio(seed.id).also { stationSeed = seed.id } } }.onFailure { if (it is CancellationException) throw it }.getOrNull() ?: return@launch
             station = got.next
             val have = _queue.value.tracks.mapTo(HashSet()) { it.id }
-            val fresh = withContext(Dispatchers.Default) { library.taste().order(got.tracks.filter { it.id !in have }) }
+            val now = _queue.value.tracks; val fresh = withContext(Dispatchers.Default) { library.taste().order(Twins.missing(got.tracks.filter { it.id !in have }, now)) }
             _queue.update { it.copy(tracks = it.tracks + fresh) }; order = order + fresh; remember(); then(); ahead()
         }
     }
@@ -284,7 +354,7 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
         if (token != generation || coming != null || rest || prepared == null || prepared?.first != following()?.id) return@launch // the user was faster and chose for himself
         finish(); val q = _queue.value
         val i = when { q.repeat == Repeat.One -> q.index; q.index < q.tracks.lastIndex -> q.index + 1; else -> 0 }
-        if (i == 0 && q.index == q.tracks.lastIndex && q.repeat != Repeat.One) again(q); _queue.update { it.copy(index = i) }; _queue.value.current?.let(::mark); heard = 0; counted = false; generation++; retried = null; retryPoint = 0; stalled = 0; lastPosition = -1L
+        if (i == 0 && q.index == q.tracks.lastIndex && q.repeat != Repeat.One) again(q); _queue.update { it.copy(index = i) }; _queue.value.current?.let(::mark); refill(); heard = 0; counted = false; generation++; retried = null; retryPoint = 0; stalled = 0; lastPosition = -1L
         _state.update { it.copy(stream = prepared?.second, error = null) }; prepared = null; preparing = null; sync(); remember()
     } }
     override fun ended() { val token = generation; scope.launch {
@@ -362,6 +432,6 @@ class Player(private val engine: Engine, private val scope: CoroutineScope, priv
     private fun finish() { _queue.value.current?.let { if (counted) library.listened(it, (heard / 1000).toInt()) }; counted = false; heard = 0 }
     /** The user goes on to something else. What was heard counts; a song left within its first moments was not wanted now. */
     private fun leave() { val t = _queue.value.current; if (t != null && !counted && !t.live && _state.value.error == null && library.data.value.settings.learns && heard in 1500..25_000 && positionMs < 60_000) library.passed(t); finish() }
-    private companion object { const val LONGEST = 20 * 60_000L; val LOST = listOf("The connection", "No connection", "Playback stalled", "The network", "No answer", "timeout", "Unable to resolve") }
-    private fun remember() { val q = _queue.value; library.keepQueue(q, positionMs) }
+    companion object { const val LIKED = "Liked songs"; private const val LONGEST = 20 * 60_000L; private val LOST = listOf("The connection", "No connection", "Playback stalled", "The network", "No answer", "timeout", "Unable to resolve") }
+    private fun remember() { val q = _queue.value; library.keepQueue(q, positionMs, loop) }
 }

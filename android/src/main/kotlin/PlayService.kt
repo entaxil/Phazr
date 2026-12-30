@@ -26,6 +26,7 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import app.phazr.audio.Player.Companion.LIKED
 
 /** Shows the app's player to Android: notification, lock screen, headsets, watches and cars. */
 @OptIn(UnstableApi::class)
@@ -149,10 +150,12 @@ class PlayService : MediaLibraryService() {
         // The app's own player takes the songs; the session only mirrors it.
         override fun onAddMediaItems(s: MediaSession, c: MediaSession.ControllerInfo, l: MutableList<MediaItem>): ListenableFuture<MutableList<MediaItem>> = Futures.immediateFuture(l)
         override fun onSetMediaItems(s: MediaSession, c: MediaSession.ControllerInfo, l: MutableList<MediaItem>, i: Int, ms: Long): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(l, i, ms))
+        /** The name a list has in the app as well: what has had its turn there counts here. */
+        private fun title(id: String) = when { id == "liked" -> LIKED; id == "downloads" -> "Downloads"; id.startsWith("pl:") -> app.library.data.value.playlists.firstOrNull { it.id == id.drop(3) }?.name; else -> null } ?: "Phazr"
         fun start(l: List<MediaItem>) { val f = l.firstOrNull() ?: return; val q = f.requestMetadata.searchQuery; app.scope.launch { runCatching { if (q != null) { if (q.isBlank()) app.continueListening() else songs("find:$q").firstOrNull()?.let { app.player.playRadio(it, "Search: $q") } } else { val from = f.mediaId.substringBefore('\n'); val id = f.mediaId.substringAfter('\n')
             when (from) { "sound" -> { app.library.sound { app.sound(id, it) }; session?.notifyChildrenChanged("sound", app.sounds().size, null); return@runCatching }
-                "do" -> { if (id == "resume" || id == "station") app.continueListening() else songs(id).let { if (it.isNotEmpty()) app.player.play(it, 0, if (id == "liked") "Liked songs" else "Downloads", shuffle = true) }; return@runCatching }; "mix" -> { songs(id).let { if (it.isNotEmpty()) app.player.play(it, 0, "Phazr", shuffle = true) }; return@runCatching } }
-            val t = if (from == id) app.player.queue.value.tracks else songs(from); val index = t.indexOfFirst { it.id == id }; if (index >= 0) app.player.play(t, index, "Phazr") } } } }
+                "do" -> { if (id == "resume" || id == "station") app.continueListening() else songs(id).let { if (it.isNotEmpty()) app.player.play(it, 0, if (id == "liked") "Liked songs" else "Downloads", shuffle = true) }; return@runCatching }; "mix" -> { songs(id).let { if (it.isNotEmpty()) app.player.play(it, 0, title(id), shuffle = true) }; return@runCatching } }
+            if (from == id) { val at = app.player.queue.value.tracks.indexOfFirst { it.id == id }; if (at >= 0) app.player.jump(at); return@runCatching }; val t = songs(from); val index = t.indexOfFirst { it.id == id }; if (index >= 0) app.player.play(t, index, title(from)) } } } }
         override fun onPlaybackResumption(s: MediaSession, c: MediaSession.ControllerInfo): ListenableFuture<MediaSession.MediaItemsWithStartPosition> { val q = app.player.queue.value; val t = q.current ?: return Futures.immediateFailedFuture(UnsupportedOperationException()); app.player.resume(); return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(listOf(SessionPlayer.item(app, t)), 0, app.player.positionMs)) }
     }
     companion object { val LIKE = SessionCommand("app.phazr.LIKE", Bundle.EMPTY); val STATION = SessionCommand("app.phazr.STATION", Bundle.EMPTY); val MIX = SessionCommand("app.phazr.MIX", Bundle.EMPTY); val AGAIN = SessionCommand("app.phazr.AGAIN", Bundle.EMPTY); val SOUND = SessionCommand("app.phazr.SOUND", Bundle.EMPTY) }

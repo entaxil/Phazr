@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
 
 /** What can be left out of the player: the name in the settings file, and the one people read. */
 object PlayerParts {
-    val full = listOf("shuffle" to "Shuffle", "repeat" to "Repeat", "like" to "Like", "download" to "Download", "volume" to "Volume and controls", "float" to "Small player", "faces" to "Player, Lyrics and Up next")
+    val full = listOf("shuffle" to "Shuffle", "repeat" to "Repeat", "like" to "Like", "moment" to "Save a moment", "download" to "Download", "volume" to "Volume and controls", "float" to "Small player", "faces" to "Player, Lyrics and Up next")
     val mini = listOf("mini-like" to "Like", "mini-previous" to "Previous", "mini-next" to "Next")
     val hidden = setOf("mini-previous")
 }

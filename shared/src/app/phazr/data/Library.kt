@@ -44,12 +44,16 @@ data class Settings(
     /** SoundCloud may help out where YouTube fails. */ val cloud: Boolean = true,
     /** Lists that are kept on the device ("liked" or a playlist), the mix of what is played most, what the user took off by hand, and what the mix brought. */
     val keepOffline: Set<String> = emptySet(), val smartDownloads: Boolean = false, val offlineSkip: Set<String> = emptySet(), val smartIds: Set<String> = emptySet(), /** Songs can be pushed aside: to play next, or to like. */ val swipe: Boolean = true,
+    /** The lock screen: a wave that moves with the music, and the line that is being sung. */
+    val lockWave: Boolean = true, val lockLine: Boolean = false,
     /** The player: how its line is drawn, the cover's outline and size (null: as the look has it), and the buttons that are left out. */
     val seek: Seek? = null, val coverShape: CoverShape? = null, val coverSize: CoverSize = CoverSize.Large, val playerHidden: Set<String> = PlayerParts.hidden,
     /** The bar at the foot: the order of its tabs, those left out, their names, and whether it folds away. */
     val navOrder: List<String> = emptyList(), val navHidden: Set<String> = NavParts.hidden, val navLabels: Boolean = true, val navFolds: Boolean = true,
     val theme: String? = Themes.SIGNATURE, val themes: List<CustomTheme> = emptyList(),
 )
+/** A stretch of a song that someone wants to come back to. */
+@Serializable data class Moment(val track: Track, val at: Long, val made: Long = 0, val length: Long = 20_000)
 /** A sound of the user's own, under a name. */
 @Serializable data class OwnSound(val name: String, val sound: SoundSettings)
 @Serializable
@@ -65,9 +69,10 @@ data class LibraryData(
     val waiting: List<Track> = emptyList(),
     /** Songs that were left soon after they began: stations learn from them. */
     val passed: List<Passed> = emptyList(),
-    val masterRestore: MasterRestore? = null, val queueOnce: Boolean = false, val queueShuffled: Boolean = false,
+    val masterRestore: MasterRestore? = null, val queueOnce: Boolean = false, val queueShuffled: Boolean = false, val queueLoops: Boolean = false,
     /** Lists that are being played in random order, and which of their songs have had their turn: none comes again before all have. */
     val rounds: Map<String, Set<String>> = emptyMap(),
+    val moments: List<Moment> = emptyList(), /** How lively songs are that were measured, 0 to 1. */ val feel: Map<String, Float> = emptyMap(),
     val queuedSongs: List<Track> = emptyList(),
 )
 @Serializable data class Downloaded(val track: Track, val file: String, val size: Long, val codec: String, val kbps: Int, val at: Long)
@@ -166,9 +171,12 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
     fun editQueued(edit: (List<Track>) -> List<Track>) = change { d ->
         d.copy(queuedSongs = edit(d.queuedSongs))
     }
-    fun keepQueue(q: QueueState, ms: Long) { spot = ms; dirty.trySend(Unit); change { d -> val from = (q.index - 40).coerceAtLeast(0); d.copy(queue = q.tracks.drop(from).take(640), queueIndex = (q.index - from).coerceAtLeast(0), queueFrom = q.from, repeat = q.repeat, queueOnce = q.once, queueShuffled = q.shuffled) } }
+    fun keepQueue(q: QueueState, ms: Long, loops: Boolean = false) { spot = ms; dirty.trySend(Unit); change { d -> val from = (q.index - 40).coerceAtLeast(0); d.copy(queue = q.tracks.drop(from).take(640), queueIndex = (q.index - from).coerceAtLeast(0), queueFrom = q.from, repeat = q.repeat, queueOnce = q.once, queueShuffled = q.shuffled, queueLoops = loops) } }
     fun round(list: String, ids: Set<String>) { if (list.isNotEmpty()) change { d -> d.copy(rounds = (d.rounds - list).let { if (ids.isEmpty()) it else (it + (list to ids)).entries.toList().takeLast(24).associate { x -> x.key to x.value } }) } }
 
+    fun moment(m: Moment) = change { d -> d.copy(moments = (listOf(m.copy(track = m.track.copy())) + d.moments.filterNot { it.track.id == m.track.id && kotlin.math.abs(it.at - m.at) < 3000 }).take(500)) }
+    fun forget(m: Moment) = change { d -> d.copy(moments = d.moments - m) }
+    fun felt(id: String, v: Float) = change { d -> d.copy(feel = (d.feel + (id to v)).let { if (it.size > 3000) it.entries.drop(500).associate { x -> x.key to x.value } else it }) }
     fun played(t: Track) = change { d -> d.copy(recent = (listOf(t) + d.recent.filter { it.id != t.id }).take(200)) }
     fun listened(t: Track, seconds: Int) {
         val p = Play(System.currentTimeMillis(), seconds, t.id, t.title, t.artists.firstOrNull()?.name.orEmpty(), t.artists.firstOrNull()?.id, t.art, t.seconds)
@@ -203,7 +211,7 @@ class Library(private val dir: File, private val scope: CoroutineScope) {
         change { d -> d.copy(
             liked = (d.liked + o.liked).distinctBy { it.id }, saved = (d.saved + o.saved).distinctBy { it.id }, stations = (d.stations + o.stations).distinctBy { it.id }, recent = (d.recent + o.recent).distinctBy { it.id }.take(200),
             playlists = d.playlists.map { p -> o.playlists.firstOrNull { it.id == p.id }?.let { q -> p.copy(tracks = (p.tracks + q.tracks).distinctBy { it.id }) } ?: p } + o.playlists.filter { q -> d.playlists.none { it.id == q.id } },
-            curves = (d.curves + o.curves).distinctBy { it.name }, sounds = (d.sounds + o.sounds).distinctBy { it.name }, sound = o.sound, settings = o.settings.copy(autoBackup = d.settings.autoBackup, backupAt = d.settings.backupAt, backupCopy = d.settings.backupCopy, likeSync = d.settings.likeSync, syncedAt = d.settings.syncedAt, themes = (d.settings.themes + o.settings.themes).distinctBy { it.id }, lookForUpdates = d.settings.lookForUpdates, updateLoad = d.settings.updateLoad, musicFolders = d.settings.musicFolders, downloadPlace = d.settings.downloadPlace, volume = d.settings.volume, homeSound = d.settings.homeSound, dns = d.settings.dns), hidden = d.hidden + o.hidden) }
+            curves = (d.curves + o.curves).distinctBy { it.name }, sounds = (d.sounds + o.sounds).distinctBy { it.name }, moments = (d.moments + o.moments).distinctBy { it.track.id to it.at }, feel = o.feel + d.feel, sound = o.sound, settings = o.settings.copy(autoBackup = d.settings.autoBackup, backupAt = d.settings.backupAt, backupCopy = d.settings.backupCopy, likeSync = d.settings.likeSync, syncedAt = d.settings.syncedAt, themes = (d.settings.themes + o.settings.themes).distinctBy { it.id }, lookForUpdates = d.settings.lookForUpdates, updateLoad = d.settings.updateLoad, musicFolders = d.settings.musicFolders, downloadPlace = d.settings.downloadPlace, volume = d.settings.volume, homeSound = d.settings.homeSound, dns = d.settings.dns), hidden = d.hidden + o.hidden) }
         // Importing a backup never opts this device into a third-party resolver.
         Net.configureDns(_data.value.settings)
         val have = history.value.mapTo(HashSet()) { it.t }; val add = b.plays.filter { it.t !in have }
