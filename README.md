@@ -4,6 +4,8 @@ A clean, free and ad-free music player for Android. Search, tap, listen.
 
 **[Download the latest version](https://github.com/entaxil/Phazr/releases/latest/download/Phazr.apk)** · **[Website](https://entaxil.github.io/Phazr/)** · [What's new](CHANGELOG.md)
 
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/entaxil/Phazr"><img src="docs/img/obtainium.png" height="70" alt="Get it on Obtainium"></a>
+
 Phazr is a modified version of [1-wave](https://github.com/xskysharma/1-wave), reworked heavily in code and design by Entax. 
 It was designed to be better in functionality and aesthetics. 
 
@@ -34,7 +36,7 @@ It was designed to be better in functionality and aesthetics.
 2. Open it on your phone. If Android asks, allow installs from your browser.
 3. Open Phazr, search for a song and press play. No account needed.
 
-Phazr tells you when a new version is ready.
+Phazr tells you when a new version is ready. If you prefer [Obtainium](https://github.com/ImranR98/Obtainium), use the button above.
 
 **Requires** Android 8.0 or newer on a 64-bit phone.
 
