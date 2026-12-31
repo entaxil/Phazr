@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Phazr music player</title>
-<meta name="claude:search" content="The home page of Phazr, a free music player for Android. Visitors download the app, see how songs are prepared ahead, click through its screens and see its Material 3 theme and try its eleven colour themes. Black and gold, with a phone wearing large golden headphones. Also known as an app landing page or product site.">
+<meta name="claude:search" content="The home page of Phazr, a free music player for Android. Visitors scroll through the app's screens, try its colour themes on a phone, search a full list of its 119 features, start a loop made live in the browser and hear the sound presets on it, read common questions and download the app. Near-black and quiet, with white lettering, the name in flowing rainbow colours, large calm panels and a silky ribbon of fine coloured light that moves with the music. Also known as an app landing page or product site.">
 <meta name="description" content="Phazr is a free, open-source music player for Android. Search, tap, listen. No account needed.">
-<meta name="theme-color" content="#0d0c10">
+<meta name="theme-color" content="#0b0b0d">
 <meta property="og:title" content="Phazr: search, tap, listen">
 <meta property="og:description" content="A free, open-source music player for Android. No account needed.">
 <meta property="og:image" content="https://entaxil.github.io/Phazr/share.png">
@@ -14,256 +14,376 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.png">
 <style>
-@font-face{font-family:Figtree;font-weight:400;src:url(figtree-400.woff2) format("woff2");font-display:swap}
-@font-face{font-family:Figtree;font-weight:600;src:url(figtree-600.woff2) format("woff2");font-display:swap}
-@font-face{font-family:Figtree;font-weight:800;src:url(figtree-800.woff2) format("woff2");font-display:swap}
-:root{--bg:#0d0c10;--panel:#1a181f;--line:#302c36;--ink:#fff7e3;--soft:#bdb5a6;--gold:#f2cb6c;--deep:#d79a35;--night:#19130a}
+@font-face{font-family:Inter;font-weight:100 900;src:url(inter.woff2) format("woff2");font-display:swap}
+:root{--bg:#0b0b0d;--p1:#141417;--p2:#1c1c21;--line:#27272d;--ink:#f6f5f3;--soft:#a3a1aa;--gold:#ecc67f;--e:cubic-bezier(.22,1,.36,1)}
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth;scroll-padding-top:84px;background:var(--bg)}
-body{margin:0;color-scheme:dark;background:var(--bg);color:var(--ink);font:17px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+html{scroll-behavior:smooth;scroll-padding-top:60px;background:var(--bg)}
+body{margin:0;color-scheme:dark;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;font-optical-sizing:auto;overflow-x:clip;-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased}
 img{display:block;max-width:100%;height:auto}
-a{color:var(--gold);text-underline-offset:3px}
-h1,h2,h3,p,ul{margin:0}
-h1,h2{font-weight:800;line-height:1.04;letter-spacing:-.025em;text-wrap:balance}
-h1{font-size:clamp(44px,8.6vw,104px)}
-h2{font-size:clamp(33px,4.8vw,56px)}
-h3{font-size:19px;font-weight:600;line-height:1.3}
+h1,h2,h3,p,ul,ol,figure{margin:0}
+h1,h2{font-weight:640;letter-spacing:-.042em;line-height:1.03;text-wrap:balance}
+h2{font-size:clamp(34px,4.7vw,68px)}
+h3{font-size:17px;font-weight:600;letter-spacing:-.012em}
 p{text-wrap:pretty}
-:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:8px}
-.band{padding:clamp(64px,9vw,128px) max(5vw,18px)}
-.in{max-width:1180px;margin:auto}
-.lead{color:var(--soft);font-size:clamp(17px,1.7vw,20px);max-width:56ch;margin-top:18px}
+a{color:inherit}
+button{font:500 16px Inter,system-ui,sans-serif;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:4px;border-radius:10px}
+.w{max-width:1360px;margin:auto;padding-inline:max(4vw,20px)}
+.sec{padding-block:clamp(90px,12vw,190px)}
+.lead{color:var(--soft);font-size:clamp(16px,1.35vw,19px);max-width:46ch;margin-top:20px}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:54px;padding:0 26px;border-radius:99px;background:var(--p2);font-weight:560;text-decoration:none;border:0;transition:background .3s,transform .5s var(--e)}
+.btn:hover{background:#2a2a31}.btn:active{transform:scale(.97)}
+.btn.go{background:var(--ink);color:#0b0b0d}.btn.go:hover{background:#fff}
+.btn svg{width:18px;height:18px;fill:currentColor}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:34px}
+.small{color:var(--soft);font-size:14px;margin-top:20px}
 
-.top{position:sticky;top:0;z-index:9;background:rgb(13 12 16/.92);border-bottom:1px solid var(--line)}
-.top .in{display:flex;align-items:center;gap:clamp(12px,2.6vw,30px);height:68px;padding:0 18px}
-.top a{color:var(--soft);text-decoration:none;font-weight:600;font-size:15px;padding:11px 0}
+/* The name: one rainbow that lies over all five letters. It flows, and a wave lifts the letters in turn. */
+.ph{white-space:nowrap;display:inline-block}
+.ph i{font-style:normal;display:inline-block;padding:.12em .03em .16em;margin:-.12em -.03em -.16em;color:transparent;background:linear-gradient(100deg,#6fd3e8,#8aa9ff,#c58cff,#ff8fbe,#ffb27a,#ffe08a,#ffb27a,#ff8fbe,#c58cff,#8aa9ff,#6fd3e8) calc(var(--i)*-.56em) 0/5.6em 100%;-webkit-background-clip:text;background-clip:text}
+@media(prefers-reduced-motion:no-preference){.ph i{animation:flow 9s linear infinite,hop 6s cubic-bezier(.4,0,.3,1) infinite;animation-delay:0s,calc(1.2s + var(--i)*.09s)}
+@keyframes flow{to{background-position:calc(var(--i)*-.56em + 5.6em) 0}}@keyframes hop{0%,16%,100%{translate:0 0}7%{translate:0 -.15em}}}
+.mark{font-size:34px;font-weight:660;letter-spacing:-.05em;color:var(--ink);margin-bottom:14px}
+
+.top{position:fixed;inset:0 0 auto;z-index:20;background:linear-gradient(#0b0b0df2 40%,#0b0b0d00)}
+.top .w{display:flex;align-items:center;gap:clamp(18px,2.4vw,34px);height:84px}
+.top a{text-decoration:none;font-size:15px;font-weight:500;color:var(--soft);padding:11px 0;transition:color .3s}
 .top a:hover{color:var(--ink)}
-.brand{display:flex;align-items:center;gap:11px;color:var(--ink)!important;font-size:21px!important;font-weight:800!important;margin-right:auto;letter-spacing:-.02em}
-.brand img{width:38px;height:38px}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 28px;border-radius:99px;font-weight:600;font-size:17px;text-decoration:none;border:1px solid var(--line);color:var(--ink);background:var(--panel)}
-.btn:hover{border-color:var(--soft)}
-.btn.go{background:linear-gradient(140deg,#fff0c0,var(--gold) 38%,var(--deep));border:0;color:var(--night)}
-.btn.go:hover{filter:brightness(1.07)}
-.top .btn{min-height:44px;padding:0 20px;font-size:15px}
-.top .btn.go{color:var(--night)}
+.brand{display:flex;align-items:center;gap:12px;color:var(--ink)!important;font-size:18px!important;font-weight:620!important;letter-spacing:-.02em;margin-right:auto}
+.brand img{width:34px;height:34px;border-radius:10px}
+.top .get{color:var(--ink)}
+@media(max-width:700px){.top a:not(.brand,.get,[href="#features"]){display:none}.top .w{height:72px}}
 
-.hero{text-align:center;padding:clamp(44px,6vw,84px) 18px 0;background:radial-gradient(60% 46% at 50% 76%,#4b3512,transparent),radial-gradient(44% 34% at 50% 100%,#8a5c17,transparent),var(--bg);overflow:clip}
-.hero .lead{margin:20px auto 0}
-.acts{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:30px}
-.small{color:var(--soft);font-size:15px;margin-top:16px}
-.stage{--w:clamp(212px,25vw,320px);position:relative;display:flex;justify-content:center;gap:clamp(34px,8vw,118px);margin-top:calc(var(--w)*.38);height:calc(var(--w)*1.72);overflow:visible}
-.phone{width:var(--w);flex:none;border-radius:calc(var(--w)*.125);border:calc(var(--w)*.022) solid #37322b;background:#000;overflow:hidden;box-shadow:0 30px 70px #000a}
-.phone img{width:100%}
-.stage>.phone{margin-top:calc(var(--w)*.3);align-self:flex-start;width:calc(var(--w)*.84)}
-.worn{position:relative;flex:none;align-self:flex-start;z-index:2}
-.worn .phone{position:relative;z-index:1}
-.worn svg{position:absolute;left:50%;top:calc(var(--w)*-.34);width:calc(var(--w)*1.6);height:auto;transform:translateX(-50%);overflow:visible;pointer-events:none}
-.worn .cups{z-index:2}
-@media(prefers-reduced-motion:no-preference){
-.worn svg{animation:put 1s cubic-bezier(.2,1.25,.4,1) .15s both}
-@keyframes put{from{transform:translate(-50%,-42%);opacity:0}}
-.cups rect.b{transform-box:fill-box;transform-origin:center;animation:beat 1.15s ease-in-out infinite alternate}
-@keyframes beat{from{transform:scaleY(.45)}}}
-@media(max-width:760px){.stage{gap:26px;height:calc(var(--w)*1.5)}.top a:not(.brand,.btn){display:none}}
+.hero{position:relative;height:100svh;min-height:680px;overflow:clip}
+.silk{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hero .w{position:relative;height:100%;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:end;gap:30px}
+.hero .say{padding-bottom:clamp(54px,9vh,110px)}
+.hero h1{font-size:clamp(92px,13.4vw,214px);line-height:.92;letter-spacing:-.06em}
+.hero h1 small{display:block;font-size:.3em;font-weight:600;letter-spacing:-.036em;line-height:1.1;margin-top:.5em}
+.phone{border-radius:44px;padding:7px;background:linear-gradient(150deg,#56555e,#1a1a1e 28%,#101013 70%,#3b3a42);box-shadow:0 50px 100px #000c}
+.phone img{width:100%;border-radius:37px;background:#000}
+.held{justify-self:center;align-self:end;width:clamp(260px,25vw,380px);margin-bottom:-150px;perspective:1400px}
+.held .phone{transform:rotateX(var(--rx,4deg)) rotateY(var(--ry,-13deg));transition:transform .9s var(--e)}
+@media(max-width:820px){.hero{height:auto;min-height:0}.hero .w{grid-template-columns:minmax(0,1fr);padding-top:128px;gap:52px;height:auto}.hero .say{padding:0}.held{width:min(270px,70vw);margin-bottom:-190px}}
 
-.gold{background:var(--gold);color:var(--night)}
-.gold .lead{color:#4d3a14}
-.queue{display:grid;grid-template-columns:repeat(13,1fr);gap:clamp(5px,.8vw,12px);margin-top:44px}
-.song{aspect-ratio:1;border-radius:clamp(7px,1vw,16px);position:relative;overflow:hidden;background:#dcb255}
-.song i{position:absolute;inset:0;background:var(--c);clip-path:inset(calc(100% - var(--f,0%)) 0 0 0);transition:clip-path .5s}
-.song i::before,.song i::after{content:"";position:absolute;border-radius:50%;background:#fff3;width:70%;aspect-ratio:1;left:var(--x);top:8%}
-.song i::after{width:44%;left:52%;top:46%}
-.song.now{box-shadow:0 0 0 4px var(--night)}
-.song.off{opacity:.42}
-.keys{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);margin-top:40px;align-items:end}
-.keys label{font-weight:600;display:block}
-output{font-weight:800;font-size:clamp(40px,6vw,68px);line-height:1;letter-spacing:-.03em;display:block;margin:4px 0 10px;font-variant-numeric:tabular-nums}
+.walk{position:relative}
+.pin{overflow:clip;padding-block:clamp(80px,9vw,120px)}
+.rail{display:flex;gap:18px;width:max-content;padding-inline:max(4vw,20px,calc((100vw - 1360px)/2 + 4vw));will-change:transform}
+.rail figure{width:clamp(280px,25vw,380px)}
+.rail .wide{width:clamp(320px,50vw,760px)}
+.rail .box{height:clamp(400px,58vh,600px);border-radius:34px;background:radial-gradient(90% 60% at 50% 100%,var(--g),transparent),var(--p1);overflow:hidden;display:grid;justify-items:center;align-items:start;padding-top:44px}
+.rail .phone{width:min(74%,270px);box-shadow:none;border-radius:38px;padding:6px}.rail .phone img{border-radius:32px}
+.rail .wide .phone{width:82%;border-radius:30px}.rail .wide .phone img{border-radius:24px}
+.rail .box .phone{transition:transform .8s var(--e)}.rail figure:hover .phone{transform:translateY(-12px)}
+.rail figcaption{margin-top:18px;color:var(--soft);font-size:15px;line-height:1.5;max-width:42ch}
+.rail b{display:block;color:var(--ink);font-weight:600;font-size:17px;letter-spacing:-.012em}
+.walk .foot{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:44px}
+.walk .lead{margin-top:14px}
+@media(min-width:900px) and (prefers-reduced-motion:no-preference){.pin.on{position:sticky;top:0;height:100vh;padding-block:0;display:flex;flex-direction:column;justify-content:center}.on .foot{margin-bottom:clamp(20px,4vh,44px);width:100%}.on .box{height:min(49vh,540px)}}
+.pin:not(.on) .scroll{overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}.pin:not(.on) figure{scroll-snap-align:center}
+
+.look{position:relative;overflow:clip}
+.glow{position:absolute;inset:-10% -10%;background:radial-gradient(42% 52% at 72% 52%,var(--c),transparent 72%);opacity:0;transition:opacity 1.2s}
+.glow.on{opacity:.5}
+.look .w{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(40px,6vw,110px);align-items:center}
+.dots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 18px;margin:38px 0 0 -12px;max-width:600px}
+.dots button{display:flex;align-items:center;gap:13px;min-height:50px;padding:0 12px;background:none;border:0;border-radius:16px;color:var(--soft);font-weight:500;transition:color .3s,background .3s}
+.dots i{width:22px;height:22px;flex:none;border-radius:50%;background:linear-gradient(140deg,var(--a),var(--b));transition:transform .5s var(--e)}
+.dots button:hover{color:var(--ink)}.dots [aria-pressed=true]{color:var(--ink);background:#ffffff12}.dots [aria-pressed=true] i{transform:scale(1.25)}
+.stack{position:relative;width:min(350px,78vw);margin:auto}
+.stack .phone{display:grid}.stack img{grid-area:1/1;opacity:0;transition:opacity .8s}.stack img.on{opacity:1}
+@media(max-width:860px){.look .w{grid-template-columns:minmax(0,1fr)}.glow{background:radial-gradient(90% 46% at 50% 76%,var(--c),transparent 74%)}}
+
+.lab{border-radius:clamp(30px,3.4vw,48px);background:var(--p1);padding:clamp(26px,4.6vw,76px);margin-top:clamp(40px,5vw,70px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(30px,5vw,90px);align-items:center}
+.pads button{display:flex;justify-content:space-between;align-items:baseline;gap:16px;width:100%;min-height:58px;background:none;border:0;padding:8px 0;color:#77757f;font-size:clamp(25px,2.7vw,40px);font-weight:620;letter-spacing:-.036em;text-align:left;transition:color .35s,padding .6s var(--e)}
+.pads button:hover{color:#c5c3cb}.pads [aria-pressed=true]{color:var(--ink);padding-left:10px}
+.pads span{font-size:14px;font-weight:400;letter-spacing:0;color:var(--soft);opacity:0;transition:opacity .35s;text-align:right}
+.pads [aria-pressed=true] span,.pads button:hover span{opacity:1}
+#scope{display:block;width:100%;height:clamp(190px,23vw,320px)}
+.mix{display:grid;grid-template-columns:1fr 1fr;gap:16px 44px;margin-top:30px;font-size:14px;color:var(--soft)}
+.mix label{display:flex;justify-content:space-between}.mix label span,.ahead label{color:var(--ink)}
 input[type=range]{appearance:none;width:100%;height:44px;background:none;margin:0;cursor:pointer}
-input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:9px;background:#19130a40}
-input[type=range]::-moz-range-track{height:10px;border-radius:9px;background:#19130a40}
-input[type=range]::-webkit-slider-thumb{appearance:none;width:34px;height:34px;margin-top:-12px;border-radius:50%;background:var(--night);border:0}
-input[type=range]::-moz-range-thumb{width:34px;height:34px;border-radius:50%;background:var(--night);border:0}
-.gold :focus-visible{outline-color:var(--night)}
-@media(max-width:700px){.queue{grid-template-columns:repeat(7,1fr)}.keys{grid-template-columns:1fr}}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:9px;background:#3a3a42}
+input[type=range]::-moz-range-track{height:4px;border-radius:9px;background:#3a3a42}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;background:var(--ink);border:0;transition:transform .3s}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.25)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--ink);border:0}
+.hear{margin-top:26px}.hear .pause{display:none}.hear.on .pause{display:block}.hear.on .tri{display:none}
+@media(max-width:860px){.lab{grid-template-columns:minmax(0,1fr)}.mix{grid-template-columns:1fr}.pads button{min-height:52px}}
 
-.tour{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,480px);gap:clamp(28px,6vw,96px);align-items:center;margin-top:44px}
-.tabs{display:grid;gap:2px}
-.tabs button{all:unset;box-sizing:border-box;cursor:pointer;padding:15px 20px;border-radius:18px;color:var(--soft)}
-.tabs button:focus-visible{outline:3px solid var(--gold)}
-.tabs b{font-weight:600;font-size:20px;display:block}
-.tabs span{display:none;font-size:16px;margin-top:3px}
-.tabs button:hover{color:var(--ink)}
-.tabs [aria-selected=true]{background:var(--panel);color:var(--ink)}
-.tabs [aria-selected=true] b{color:var(--gold)}
-.tabs [aria-selected=true] span{display:block;color:var(--soft)}
-.show{display:grid;place-items:center;min-height:min(150vw,700px)}
-.show .phone{--w:310px;width:min(310px,78vw)}
-.show .phone.wide{width:100%;border-width:7px;border-radius:34px}
-@media(max-width:820px){.tour{grid-template-columns:1fr}.show{min-height:0}.tabs{display:flex;overflow-x:auto;gap:6px;scrollbar-width:none}.tabs button{flex:none;padding:11px 18px}.tabs b{font-size:16px}.tabs [aria-selected=true] span{display:none}}
-.say{display:none;color:var(--soft);min-height:3.2em}
-@media(max-width:820px){.say{display:block}}
+.lines{list-style:none;padding:0;margin:clamp(44px,6vw,90px) 0 0;font-size:clamp(32px,5.4vw,82px);font-weight:640;letter-spacing:-.044em;line-height:1.12}
+.lines li{padding:.09em 0;color:#4b4a52;transition:color .6s}
+.lines i{font-style:normal;transition:color .35s}
+.lines i.lit{color:var(--ink)}
 
-.look{background:var(--tg);color:var(--ti);transition:background .5s,color .5s}
-.look .in{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(28px,6vw,90px);align-items:center}
-.look .lead{color:inherit;opacity:.78}
-.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:30px;max-width:560px}
-.chips button{font:600 16px Figtree,system-ui,sans-serif;display:flex;align-items:center;gap:10px;min-height:46px;padding:0 18px 0 11px;border-radius:99px;cursor:pointer;color:inherit;background:none;border:1.5px solid color-mix(in srgb,currentColor 26%,transparent)}
-.chips i{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,var(--a) 50%,var(--b) 50%)}
-.chips [aria-pressed=true]{background:var(--ti);color:var(--tg);border-color:var(--ti)}
-.look :focus-visible{outline-color:var(--ta)}
-.look .phone{--w:310px;width:min(310px,78vw);margin:auto}
-@media(max-width:820px){.look .in{grid-template-columns:1fr}}
+.ahead .w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(40px,7vw,120px);align-items:end}
+.queue{display:flex;align-items:flex-end;gap:clamp(3px,.5vw,8px);height:clamp(150px,18vw,250px)}
+.queue i{flex:1;height:var(--h);border-radius:9px;background:var(--p2);position:relative;overflow:hidden}
+.queue i::after{content:"";position:absolute;inset:0;border-radius:9px;background:linear-gradient(#f9e6bd,var(--gold));transform:translateY(101%);transition:transform .8s var(--e)}
+.queue i.in::after{transform:none}.queue i:first-child::after{background:var(--ink)}
+.num{display:flex;align-items:baseline;justify-content:space-between;margin-top:30px}
+output{font-size:clamp(38px,4vw,60px);font-weight:620;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums}
+@media(max-width:860px){.ahead .w{grid-template-columns:minmax(0,1fr)}}
 
-.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:36px 44px;margin-top:48px}
-.facts h3{color:var(--gold)}
-.facts p{color:var(--soft);margin-top:6px}
-.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:28px 40px;margin:44px 0;padding:0;list-style:none}
-.steps li{border-top:3px solid var(--night);padding-top:16px;color:#4d3a14}
-.steps b{display:block;color:var(--night);font-size:21px;font-weight:800;margin-bottom:4px}
-.gold .btn.go{background:var(--night);color:var(--gold)}
-.gold .btn{background:none;color:var(--night);border:2px solid var(--night)}
-.gold a:not(.btn){color:var(--night)}
-.sum{margin-top:30px;font-size:15px;color:#4d3a14;overflow-wrap:anywhere}
-.sum button{font:600 15px Figtree,system-ui,sans-serif;background:none;border:0;border-bottom:2px solid;color:var(--night);cursor:pointer;min-height:44px;padding:0 2px;margin-left:8px}
-footer{padding:44px max(5vw,18px) 60px;color:var(--soft);font-size:15px}
-footer nav{display:flex;flex-wrap:wrap;gap:6px 26px;margin-bottom:18px}
-footer nav a{color:var(--ink);text-decoration:none;font-weight:600;padding:10px 0}
-footer nav a:hover{color:var(--gold)}
-footer p+p{margin-top:8px}
-.you{background:#101510;color:#dfe4db}.you .lead,.you .small{color:#c2c9bd}.trio{display:grid;grid-template-columns:repeat(3,minmax(0,260px));justify-content:center;gap:clamp(16px,4vw,48px);margin:40px 0 28px}.trio .phone{--w:260px;width:100%}
-@media(max-width:640px){.trio{display:flex;justify-content:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 0 12px;margin-inline:0}.trio .phone{--w:250px;flex:0 0 250px;scroll-snap-align:center}}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:clamp(36px,4.5vw,64px)}
+.big article{background:var(--p1);border-radius:34px;padding:28px;transition:background .4s}
+.big article:hover{background:var(--p2)}
+.big canvas{display:block;width:100%;height:150px;margin-bottom:26px}
+.big h3{font-size:clamp(21px,1.8vw,26px);letter-spacing:-.032em;font-weight:620;line-height:1.15}
+.big p{color:var(--soft);margin-top:9px}
+.allhead{display:flex;justify-content:space-between;align-items:end;gap:28px;flex-wrap:wrap}
+#find{width:min(340px,100%);height:56px;padding:0 24px;border:0;border-radius:99px;background:var(--p2);color:var(--ink);font:500 16px Inter,system-ui,sans-serif}
+#find::placeholder{color:var(--soft)}
+.grp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:24px clamp(24px,4vw,70px);border-top:1px solid var(--line);padding:38px 0 46px}
+.allhead+#groups{margin-top:clamp(40px,5vw,72px)}
+.grp h3{font-size:clamp(22px,2vw,30px);letter-spacing:-.035em;font-weight:620;line-height:1.15}
+.grp ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px clamp(20px,2.6vw,40px)}
+.grp li{color:var(--soft);font-size:14.5px;line-height:1.5}
+.grp b{display:block;color:var(--ink);font-weight:560;font-size:16px;letter-spacing:-.012em;margin-bottom:2px}
+.grp[hidden],.grp li[hidden]{display:none}
+@media(max-width:1000px){.big{grid-template-columns:repeat(2,minmax(0,1fr))}.grp{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.grp ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 18px}.big{grid-template-columns:minmax(0,1fr)}.big canvas{height:120px}.big article{padding:24px}}
+@media(max-width:400px){.grp ul{gap:20px 14px}}
+
+.ask .w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:clamp(34px,6vw,110px);align-items:start}
+details{background:var(--p1);border-radius:26px;margin-bottom:8px;transition:background .3s}
+details[open],details:hover{background:var(--p2)}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:20px;min-height:72px;padding:14px 26px;font-weight:560;font-size:17px;letter-spacing:-.012em}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";width:14px;height:14px;flex:none;background:linear-gradient(currentColor,currentColor) 50%/100% 2px no-repeat,linear-gradient(currentColor,currentColor) 50%/2px 100% no-repeat;transition:transform .5s var(--e)}
+details[open] summary::after{transform:rotate(135deg)}
+details p{color:var(--soft);padding:0 26px 26px;max-width:64ch}
+@media(max-width:860px){.ask .w{grid-template-columns:minmax(0,1fr)}}
+
+.get-it{position:relative;overflow:clip;padding-top:clamp(140px,18vw,300px)}
+.get-it .w{position:relative}
+.get-it h2{font-size:clamp(46px,8.4vw,134px)}
+.cards{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:12px;margin-top:clamp(34px,4vw,60px)}
+.cards a{display:flex;flex-direction:column;justify-content:space-between;gap:56px;min-height:210px;padding:28px;border-radius:32px;background:#18181ce8;text-decoration:none;transition:background .3s,transform .7s var(--e)}
+.cards a:hover{transform:translateY(-6px);background:#24242a}
+.cards span{color:var(--soft);font-size:15px}
+.cards b{font-size:clamp(23px,2.1vw,31px);font-weight:620;letter-spacing:-.035em;line-height:1.1}
+.cards .main{background:var(--ink);color:#0b0b0d}.cards .main span{color:#55535c}.cards .main:hover{background:#fff}
+.sum{color:var(--soft);font-size:14px;margin-top:22px;overflow-wrap:anywhere}
+.sum button{background:none;border:0;color:var(--ink);font-size:14px;min-height:44px;padding:0 10px}
+@media(max-width:820px){.cards{grid-template-columns:minmax(0,1fr)}.cards a{min-height:150px;gap:34px}}
+footer{border-top:1px solid var(--line);padding-block:54px 120px;color:var(--soft);font-size:14px}
+footer .w{display:flex;flex-wrap:wrap;gap:34px 90px;justify-content:space-between}
+footer p{max-width:58ch}footer p+p{margin-top:10px}
+footer nav{display:grid;grid-template-columns:auto auto;gap:0 44px}
+footer nav a{color:var(--ink);text-decoration:none;padding:10px 0;font-weight:500}footer nav a:hover{color:var(--gold)}
+
+.dock{position:fixed;z-index:30;right:max(20px,env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:14px;padding:8px 22px 8px 8px;border-radius:99px;background:#232329;box-shadow:0 14px 40px #0009;transition:transform .8s var(--e),visibility .8s}
+.dock.hid{transform:translateY(120px);visibility:hidden}
+.dock button{width:44px;height:44px;border-radius:50%;border:0;background:var(--ink);color:#0b0b0d;display:grid;place-items:center}
+.dock svg{width:17px;fill:currentColor}.dock div{font-size:13px;line-height:1.35;color:var(--soft);min-width:92px}.dock b{display:block;color:var(--ink);font-weight:560;font-size:14px}
+.dock canvas{width:44px;height:26px}
+@media(prefers-reduced-motion:no-preference){@supports(animation-timeline:view()){.sec h2,.lab,.big article,.stack{animation:up both linear;animation-timeline:view();animation-range:entry 0% cover 26%}@keyframes up{from{translate:0 56px}}}
+.hero h1,.hero .lead,.hero .acts,.hero .small{animation:in 1.3s var(--e) both}.hero .lead{animation-delay:.08s}.hero .acts{animation-delay:.16s}.hero .small{animation-delay:.22s}.held{animation:in 1.7s var(--e) .1s both}@keyframes in{from{translate:0 46px;opacity:0}}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<header class="top"><div class="in">
-<a class="brand" href="#top"><img src="icon.png" alt="">Phazr</a>
-<a href="#screens">Screens</a><a href="#material">Material 3</a><a href="#themes">Themes</a><a href="#more">Features</a><a href="https://github.com/entaxil/Phazr">GitHub</a>
-<a class="btn go" href="#get">Get Phazr</a>
+<header class="top"><div class="w">
+<a class="brand" href="#top"><img src="icon.png" alt=""><span class="ph" role="text" aria-label="Phazr"><i style="--i:0" aria-hidden="true">P</i><i style="--i:1" aria-hidden="true">h</i><i style="--i:2" aria-hidden="true">a</i><i style="--i:3" aria-hidden="true">z</i><i style="--i:4" aria-hidden="true">r</i></span></a>
+<a href="#features">Features</a><a href="#screens">Screens</a><a href="#themes">Themes</a><a href="#sound">Sound</a><a href="#questions">Questions</a><a href="https://github.com/entaxil/Phazr">GitHub</a><a class="get" href="#get">Download</a>
 </div></header>
 
 <main id="top">
-<section class="hero">
-<h1>Search. Tap. Listen.</h1>
-<p class="lead">Phazr is a music player for Android with a clean look and the next songs always ready. It's free, open source and works without an account.</p>
+<section class="hero" id="hero"><canvas class="silk" id="silk" aria-hidden="true"></canvas><div class="w">
+<div class="say"><h1><span class="ph" role="text" aria-label="Phazr"><i style="--i:0" aria-hidden="true">P</i><i style="--i:1" aria-hidden="true">h</i><i style="--i:2" aria-hidden="true">a</i><i style="--i:3" aria-hidden="true">z</i><i style="--i:4" aria-hidden="true">r</i></span><small>Search. Tap. Listen.</small></h1>
+<p class="lead">A music player for Android. The next songs are always ready. It's free, open source and works without an account.</p>
 <div class="acts"><a class="btn go" href="https://github.com/entaxil/Phazr/releases/latest/download/Phazr.apk">Download for Android</a><a class="btn" href="https://github.com/entaxil/Phazr">View on GitHub</a></div>
-<p class="small"><span id="ver"></span>Android 8.0 or newer, 64-bit</p>
-<div class="stage">
-<div class="phone"><img src="img/lock.webp" width="660" height="1466" alt="The lock screen player, with a heart and large controls"></div>
-<div class="worn">
-<svg viewBox="0 0 480 420" aria-hidden="true"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="90" y1="10" x2="420" y2="420"><stop offset="0" stop-color="#fff3c9"/><stop offset=".3" stop-color="#f2cb6c"/><stop offset=".65" stop-color="#d79a35"/><stop offset="1" stop-color="#9a6118"/></linearGradient></defs><path d="M58 300V206a182 182 0 0 1 364 0v94" fill="none" stroke="url(#g)" stroke-width="30"/><path d="M70 262v-56a170 170 0 0 1 118-162" fill="none" stroke="#fffbe9" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/></svg>
-<div class="phone"><img src="img/player.webp" width="660" height="1466" alt="The Phazr player with artwork, progress line and controls"></div>
-<svg class="cups" viewBox="0 0 480 420" aria-hidden="true"><g fill="url(#g)"><rect x="22" y="246" width="76" height="160" rx="37"/><rect x="382" y="246" width="76" height="160" rx="37"/></g><g fill="#2a1c06" fill-opacity=".62"><rect class="b" x="42" y="306" width="7" height="40" rx="3.5"/><rect class="b" x="56" y="286" width="7" height="80" rx="3.5" style="animation-delay:-.5s"/><rect class="b" x="70" y="300" width="7" height="52" rx="3.5" style="animation-delay:-.9s"/><rect class="b" x="403" y="300" width="7" height="52" rx="3.5" style="animation-delay:-.3s"/><rect class="b" x="417" y="286" width="7" height="80" rx="3.5" style="animation-delay:-.7s"/><rect class="b" x="431" y="306" width="7" height="40" rx="3.5" style="animation-delay:-.1s"/></g></svg>
-</div>
-<div class="phone"><img src="img/gold.webp" width="660" height="1466" alt="The Phazr home page"></div>
-</div>
-</section>
-
-<section class="band gold" id="ahead"><div class="in">
-<h2>The next songs are ready before you need them</h2>
-<p class="lead">While one song plays, Phazr loads the ones behind it, so a tunnel or a weak signal is less likely to stop the music. The first three come at once. The rest follow once you stay with a song.</p>
-<div class="queue" id="queue" aria-hidden="true"></div>
-<div class="keys"><div><label for="n">Songs prepared ahead</label><output id="count" for="n">10</output><input type="range" id="n" min="0" max="6" value="3" aria-valuetext="10 songs"></div>
-<p id="data"></p></div>
+<p class="small"><span id="ver"></span>Android 8.0 or newer, 64-bit</p></div>
+<div class="held" id="held"><div class="phone"><img src="img/player.webp" width="660" height="1466" alt="The Phazr player with artwork, progress line and controls"></div></div>
 </div></section>
 
-<section class="band" id="screens"><div class="in">
-<h2>Take a look around</h2>
-<p class="lead">These are the app's own screens, shown with made-up songs and artwork.</p>
-<div class="tour"><div><div class="tabs" role="tablist" aria-label="Screens" id="tabs"></div><p class="say" id="say"></p></div><div class="show" id="show" role="tabpanel" aria-live="polite"></div></div>
+<section class="walk" id="screens"><div class="pin" id="pin">
+<div class="w foot"><div><h2>Calm on every screen</h2><p class="lead">The app's own screens, shown with made-up songs and artwork.</p></div></div>
+<div class="scroll" id="scroll"><div class="rail" id="rail"></div></div>
 </div></section>
 
-<section class="band you" id="material"><div class="in">
-<h2>Material 3, in your wallpaper's colours</h2>
-<p class="lead">Prefer the Android look? Choose Material 3 and Phazr takes its colours from your wallpaper, with a wavy progress bar and big buttons. It comes in light, dark and black.</p>
-<div class="trio"><div class="phone"><img src="img/material-light.webp" width="660" height="1466" loading="lazy" alt="Home in the light Material 3 theme, with green colours from a wallpaper"></div><div class="phone"><img src="img/material-player.webp" width="660" height="1466" loading="lazy" alt="The Material 3 player with a wavy progress bar and large buttons"></div><div class="phone"><img src="img/material-edit.webp" width="660" height="1466" loading="lazy" alt="Settings for the cover shape, its size, the progress bar and the buttons"></div></div>
-<p class="small">Wallpaper colours need Android 12 or newer. Older phones get a gold palette.</p>
+<section class="sec" id="features"><div class="w"><h2>Big things first</h2>
+<div class="big"><article><canvas aria-hidden="true"></canvas><h3>Always ready</h3><p>The next songs load while you listen, so the music keeps going when the signal gets weak.</p></article><article><canvas aria-hidden="true"></canvas><h3>Playlists come with you</h3><p>Paste a link from Spotify, YouTube, Apple Music and others. New songs keep arriving.</p></article><article><canvas aria-hidden="true"></canvas><h3>A studio in your pocket</h3><p>A 10-band equaliser, one-tap sounds and corrections for 8,800 headphone models.</p></article><article><canvas aria-hidden="true"></canvas><h3>Steer what comes next</h3><p>Slide towards calm, energetic, familiar or new while your song plays on.</p></article><article><canvas aria-hidden="true"></canvas><h3>Ready for the road</h3><p>Android Auto, Bluetooth controls, and a sound of its own for the car.</p></article><article><canvas aria-hidden="true"></canvas><h3>Shaped by you</h3><p>Themes, cover shapes, tabs, buttons and Home. Keep what you use and hide the rest.</p></article></div>
+<a class="btn" style="margin-top:28px" href="#all">See all 119 features</a></div></section>
+
+<section class="sec look" id="themes"><div class="glow" id="g0"></div><div class="glow" id="g1"></div><div class="w">
+<div><h2>Eleven themes. Or yours.</h2><p class="lead">Choose one to see it on the phone. You can also build your own, use your wallpaper's colours, or let them follow the song.</p><div class="dots" id="dots"></div></div>
+<div class="stack"><div class="phone" id="stack"></div></div>
 </div></section>
 
-<section class="band look" id="themes"><div class="in"><div>
-<h2>Eleven themes, or your own</h2>
-<p class="lead">Try one here. In the app you can also build your own, or let the colours follow the song that's playing.</p>
-<div class="chips" id="chips"></div></div>
-<div class="phone"><img id="themed" src="img/gold.webp" width="660" height="1466" alt="Home in the gold theme"></div>
+<section class="sec" id="sound"><div class="w">
+<h2>Bend any song</h2><p class="lead">These presets are in the app. Pick one here to hear it on a short loop, made live by this page.</p>
+<div class="lab"><div class="pads" id="pads"></div>
+<div><canvas id="scope" aria-hidden="true"></canvas>
+<div class="mix"><div><label for="speed">Speed <span id="sv">1.00 x</span></label><input type="range" id="speed" min=".5" max="1.6" step=".01" value="1"></div><div><label for="steer">Energy <span id="ev">Balanced</span></label><input type="range" id="steer" min="0" max="4" step="1" value="2"></div></div>
+<button class="btn hear" id="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="tri" d="M6 3.500v17a1 1 0 0 0 1.500.850l14-8.500a1 1 0 0 0 0-1.700l-14-8.500A1 1 0 0 0 6 3.500z"/><path class="pause" d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg><span id="pl">Play the loop</span></button></div></div>
 </div></section>
 
-<section class="band" id="more"><div class="in">
-<h2>What else it does</h2>
-<div class="facts">
-<div><h3>Keeps going when a source fails</h3><p>If YouTube can't play a song, Phazr tries a second way, then looks for the same recording on SoundCloud.</p></div>
-<div><h3>Brings your playlists along</h3><p>Paste the link of a public Spotify or YouTube playlist. You don't need to sign in.</p></div>
-<div><h3>Search leads somewhere new</h3><p>Play a song you searched for, and similar songs follow in a random order.</p></div>
-<div><h3>Podcasts too</h3><p>Browse shows, or add any podcast by its RSS link or its link from Apple Podcasts.</p></div>
-<div><h3>Steer the music</h3><p>Move a slider towards calm or energetic, familiar or new. What comes next changes while your song plays on.</p></div>
-<div><h3>Moments you love</h3><p>Tap the star to save the best part of a song. Jump back to it or loop it any time.</p></div>
-<div><h3>At home in the car</h3><p>Resume and skip over Bluetooth or in Android Auto, even when Phazr is closed.</p></div>
-<div><h3>Only what you use</h3><p>Hide the Home categories, tabs and player buttons you don't need, and bring them back any time.</p></div>
-<div><h3>Synced lyrics</h3><p>The words follow the song, when lyrics are available for it.</p></div>
-<div><h3>Shuffle without repeats</h3><p>Every song in a list plays once before any song comes back, even if you close the app halfway.</p></div>
-<div><h3>Quick hands</h3><p>Swipe a song right to play it next, or left to like it. Hold one to select several.</p></div>
-<div><h3>Downloads without doubles</h3><p>Save all your liked songs at once. If you liked a song and its official video, only one of them is saved.</p></div>
-<div><h3>Made from your listening</h3><p>Playlists like Most played and Recently liked build themselves on your phone.</p></div>
-<div><h3>Artwork for every song</h3><p>Songs without a cover get one drawn for them, in the app, on the lock screen and in the widget.</p></div>
-<div><h3>Updates itself</h3><p>Phazr tells you when a new version is out and shows what changed since yours.</p></div>
-<div><h3>Clear when something breaks</h3><p>A built-in problem report shows what went wrong. It leaves out passwords and sign-ins, and is only sent if you send it.</p></div>
+<section class="sec"><div class="w">
+<h2>Sing every word</h2><p class="lead">Lyrics follow the voice, word by word where someone has timed them. Punjabi, Hindi and Urdu can be shown in English letters.</p>
+<ol class="lines" id="lines"></ol>
+</div></section>
+
+<section class="sec ahead" id="ahead"><div class="w">
+<div><h2>Always a few songs ahead</h2><p class="lead">While one song plays, Phazr loads the ones behind it, so a weak signal is less likely to stop the music. The first three come at once. The rest follow once you stay with a song.</p></div>
+<div><div class="queue" id="queue" aria-hidden="true"></div><div class="num"><label for="n">Songs prepared ahead</label><output id="count" for="n">10</output></div><input type="range" id="n" min="0" max="6" value="3" aria-valuetext="10 songs"><p class="small" id="data" style="margin-top:4px"></p></div>
+</div></section>
+
+<section class="sec" id="all"><div class="w">
+<div class="allhead"><div><h2>Everything it does</h2><p class="lead">All 119 features, big and small.</p></div><input type="search" id="find" placeholder="Find a feature" aria-label="Find a feature" autocomplete="off"></div>
+<div id="groups"><section class="grp"><h3>Listening</h3><ul><li><b>Instant search</b>Find songs, albums, artists and playlists, with your recent searches kept</li><li><b>Voice search</b>Say what you want to hear</li><li><b>Plays without an account</b>Open it and press play</li><li><b>Songs prepared ahead</b>From 1 to 25 songs. 10 to start with</li><li><b>No gap between songs</b>Once the next one is loaded</li><li><b>Crossfade</b>Set how many seconds songs overlap</li><li><b>Perfect blend</b>Finds the best spot to go from one song to the next, on the beat where it can</li><li><b>Skip silence</b>Cuts long pauses inside songs</li><li><b>Endless music</b>Similar songs follow when the queue ends</li><li><b>Fair shuffle</b>Every song plays once before any repeats, even after you close the app</li><li><b>Repeat one, all or off</b>Shuffled lists get a new order each round</li><li><b>Play once</b>Stops when the list ends</li><li><b>Sleep timer</b>After a set time, or when this song ends</li><li><b>Speed and pitch</b>Changed separately</li><li><b>Picks up where you stopped</b>Your queue and your place in the song are kept</li></ul></section><section class="grp"><h3>Finding music</h3><ul><li><b>New music after a search</b>Similar songs follow in random order, never a loop</li><li><b>Steer</b>Slide from familiar to new and calm to energetic while a song plays</li><li><b>Stations</b>Endless songs like the one you pick</li><li><b>Learns what you love</b>From what you finish, repeat, like and skip. It stays on your phone</li><li><b>Dislike</b>Hides a song from recommendations</li><li><b>Charts and new releases</b>For the country you choose</li><li><b>Moods and categories</b>Relax, Energise, Focus, Workout and more</li><li><b>Artist pages</b>Latest releases, top songs, albums and similar music</li><li><b>Follow artists</b>They stay in your library</li><li><b>Live radio</b>Stations from around the world, by country, language or tag</li><li><b>Lossless concerts</b>Whole live shows in FLAC</li><li><b>Leave out explicit songs</b>A switch for recommendations</li></ul></section><section class="grp"><h3>Your library</h3><ul><li><b>Likes and playlists</b>Create, rename and share them as a file</li><li><b>Lists that build themselves</b>Most played, Recently liked, Forgotten favourites, Morning mix and Late-night mix</li><li><b>Play later</b>A list for songs you want to get to</li><li><b>Moments</b>Save the best part of a song, then jump to it, loop it or play them all</li><li><b>Sort, grid and pin</b>Keep your favourites on top</li><li><b>Find in a list</b>Search inside any playlist</li><li><b>Select several songs</b>Hold one, then tap the rest</li><li><b>Listening in numbers</b>What you played, and how much</li><li><b>Files on your phone</b>Your own music next to everything else</li><li><b>FLAC folders</b>Pick folders, with their subfolders if you like</li><li><b>Your own music server</b>Navidrome and other Subsonic servers, lossless</li><li><b>Wrong song?</b>Swap it for the one you meant</li><li><b>Songs with no cover</b>Phazr looks one up, or draws one</li></ul></section><section class="grp"><h3>Bringing music in and out</h3><ul><li><b>Public playlist links</b>Spotify, YouTube, Apple Music, Deezer, Tidal, JioSaavn and Gaana</li><li><b>Sign in with Spotify or YouTube Music</b>To bring your own playlists over</li><li><b>Playlists stay up to date</b>New songs are added. Ones you removed stay away</li><li><b>No duplicates</b>Importing the same list again only adds what is new</li><li><b>Import from a file</b>CSV, text or a Phazr playlist</li><li><b>Export a playlist</b>CSV, text or a Phazr playlist</li><li><b>Like sync</b>With YouTube Music. Off until you turn it on</li><li><b>Share a song</b>And open music links in Phazr</li></ul></section><section class="grp"><h3>Podcasts</h3><ul><li><b>Browse shows</b>And listen like any song</li><li><b>Add by link</b>RSS or Apple Podcasts</li><li><b>Remembers your place</b>Shows how much is left, or that you have finished</li></ul></section><section class="grp"><h3>Sound</h3><ul><li><b>10-band equaliser</b>With presets, and your own under a name</li><li><b>Fine bands</b>Set frequency, gain and width yourself</li><li><b>Tuned to your headphones</b>Corrections measured for 8,800 models</li><li><b>One-tap sounds</b>Slowed, Nightcore, 8D, Sing, Concert, Vinyl and Club</li><li><b>Bass, clarity and warmth</b>Simple dials</li><li><b>Room and width</b>From dry to a concert hall</li><li><b>Sing along</b>Turns the voice down on most songs</li><li><b>Around your head</b>The music circles slowly, for headphones</li><li><b>Same loudness for every song</b>No more reaching for the volume</li><li><b>Balance and mono</b>For one earphone or a single speaker</li><li><b>Lossless untouched</b>FLAC goes out exactly as it is</li><li><b>Exact sound to a USB DAC</b>Past the phone&#x27;s own mixer</li><li><b>Master preset</b>Best quality with one switch, and back again</li><li><b>Hold to compare</b>Hear the original while you hold</li></ul></section><section class="grp"><h3>Lyrics</h3><ul><li><b>Synced lyrics</b>They move with the singer. Tap a line to jump there</li><li><b>Word by word</b>Where someone has timed the words</li><li><b>Punjabi, Hindi and Urdu</b>Original script, English letters, or both</li><li><b>Size and timing</b>Make them larger, or shift them to match</li><li><b>Lyrics on the player</b>And in the notification, if you like</li><li><b>Your own .lrc files</b>Used first for your own songs</li></ul></section><section class="grp"><h3>Player</h3><ul><li><b>Cover, record or orbit</b>Choose what sits in the middle</li><li><b>Cover shape and size</b>Square, round, soft, circle or cookie</li><li><b>Progress bar</b>Line, wavy or sound</li><li><b>Hide buttons you never use</b>They move to the menu</li><li><b>Living background</b>The cover&#x27;s colours move behind the player</li><li><b>Peek</b>Hold a cover in Up next to hear its best part</li><li><b>Drag to reorder</b>Or take songs out, with undo</li><li><b>Swipe to change songs</b>On the player and the small bar</li><li><b>Floating player</b>A small window over other apps, in several shapes</li><li><b>Swipe on songs</b>Right to play next, left to like</li></ul></section><section class="grp"><h3>Outside the app</h3><ul><li><b>Lock screen player</b>Full-screen cover, large controls and a heart</li><li><b>Live wave on the lock screen</b>In the cover&#x27;s colours</li><li><b>Lyric line on the lock screen</b>Off until you turn it on</li><li><b>Home screen widget</b>Cover and controls</li><li><b>Quick Settings tile</b>Play and pause from the shade</li><li><b>Notification controls</b>With like and shuffle</li><li><b>Headphone and Bluetooth buttons</b>Even when Phazr is closed</li></ul></section><section class="grp"><h3>Car</h3><ul><li><b>Android Auto</b>Browse, search and play</li><li><b>Knows your car</b>Switches to car mode over Bluetooth</li><li><b>Its own sound in the car</b>And back when you leave</li><li><b>Starts by itself</b>Plays the last song when the car connects</li></ul></section><section class="grp"><h3>Look</h3><ul><li><b>Eleven themes</b>Light, dark and true black</li><li><b>Build your own theme</b>With a live preview</li><li><b>Material 3</b>Colours from your wallpaper</li><li><b>Follow the cover</b>The app takes the colours of the song</li><li><b>Five fonts</b>And an accent colour of your choice</li><li><b>Foldables and tablets</b>Music on one side, player on the other</li><li><b>Frosted glass and touch effects</b>Each with its own switch</li><li><b>Arrange Home</b>Choose sections and their order</li><li><b>Hide categories</b>Hold one at the top of Home</li><li><b>Arrange the tabs</b>Choose which, in what order, with or without labels</li><li><b>Five languages</b>English, Spanish, French, German and Portuguese</li></ul></section><section class="grp"><h3>Offline and data</h3><ul><li><b>Download songs, albums and playlists</b>Only on Wi-Fi if you like</li><li><b>Download all liked songs</b>Without duplicates</li><li><b>Smart downloads</b>Keeps what you play most on your phone</li><li><b>Keep a playlist offline</b>New songs in it arrive by themselves</li><li><b>Choose where songs go</b>Including a memory card</li><li><b>Quality on Wi-Fi, mobile and downloads</b>Each set separately</li><li><b>Cache size</b>From 256 MB to 10 GB</li></ul></section><section class="grp"><h3>Safe and steady</h3><ul><li><b>Tries another way</b>If YouTube fails, then SoundCloud</li><li><b>Skips what will not play</b>Instead of stopping</li><li><b>Full backup and restore</b>All settings, playlists, likes and history</li><li><b>Automatic backup</b>With a second copy in your cloud if you want</li><li><b>Updates itself</b>Checks every file before installing</li><li><b>Encrypted DNS</b>Cloudflare or Google, if you turn it on</li><li><b>Problem report</b>Leaves out passwords. Only sent if you send it</li><li><b>Clear your history</b>Keeps your likes and playlists</li><li><b>Open source</b>Anyone can read the code</li></ul></section></div><p class="lead" id="none" hidden>Nothing by that name. Try another word.</p>
+</div></section>
+
+<section class="sec ask" id="questions"><div class="w"><div><h2>Good to know</h2></div><div>
+<details open><summary>Is it really free?</summary><p>Yes. There are no ads, and the source code is public under the GPL‑3.0 license.</p></details>
+<details><summary>Do I need an account?</summary><p>No. You can search and play right away. Signing in to YouTube Music or Spotify is only for bringing your own playlists along.</p></details>
+<details><summary>Why isn't it on Google Play?</summary><p>Phazr is released on GitHub. Android will ask once whether your browser may install apps. You can compare the file with the SHA-256 shown below.</p></details>
+<details><summary>How do I get updates?</summary><p>Phazr checks GitHub and tells you when a new version is out. You can also follow it with Obtainium.</p></details>
+<details><summary>Does it work in the car?</summary><p>You can resume and skip over Bluetooth or in Android Auto, even when Phazr is closed.</p></details>
+<details><summary>Which phones does it run on?</summary><p>Phones with Android 8.0 or newer and a 64-bit processor, foldables included.</p></details>
 </div></div></section>
 
-<section class="band gold" id="get"><div class="in">
-<h2>Get Phazr</h2>
-<ol class="steps">
-<li><b>Download</b>Get Phazr.apk from GitHub with the button below.</li>
-<li><b>Allow the install</b>Open the file. Android may ask you to allow installs from your browser.</li>
-<li><b>Press play</b>Open Phazr, search for a song and tap it.</li>
-</ol>
-<div class="acts" style="justify-content:flex-start"><a class="btn go" href="https://github.com/entaxil/Phazr/releases/latest/download/Phazr.apk">Download for Android</a><a class="btn" href="https://github.com/entaxil/Phazr/releases/latest">See what's new</a><a class="btn" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/entaxil/Phazr">Add to Obtainium</a></div>
+<section class="sec get-it" id="get"><canvas class="silk" id="silk2" aria-hidden="true"></canvas><div class="w">
+<h2>Get <span class="ph" role="text" aria-label="Phazr"><i style="--i:0" aria-hidden="true">P</i><i style="--i:1" aria-hidden="true">h</i><i style="--i:2" aria-hidden="true">a</i><i style="--i:3" aria-hidden="true">z</i><i style="--i:4" aria-hidden="true">r</i></span></h2>
+<div class="cards"><a class="main" href="https://github.com/entaxil/Phazr/releases/latest/download/Phazr.apk"><span id="ver2">Phazr.apk from GitHub</span><b>Download for Android</b></a><a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/entaxil/Phazr"><span>Keeps it up to date</span><b>Add to Obtainium</b></a><a href="https://github.com/entaxil/Phazr/releases/latest"><span>Release notes</span><b>See what's new</b></a></div>
 <p class="sum" id="sum" hidden></p>
 </div></section>
 </main>
 
-<footer><div class="in">
-<nav aria-label="More"><a href="https://github.com/entaxil/Phazr">Source code</a><a href="https://github.com/entaxil/Phazr/releases">All versions</a><a href="https://github.com/entaxil/Phazr/issues">Report a problem</a><a href="https://github.com/entaxil/Phazr/blob/main/LICENSE">GPL-3.0 license</a></nav>
-<p>Reimagined by Entax. Phazr is a modified version of <a href="https://github.com/xskysharma/1-wave">1-wave</a> and is free software under the GPL-3.0.</p>
-<p>Phazr is an independent project. It isn't affiliated with or endorsed by Google, YouTube, Spotify or SoundCloud.</p>
-</div></footer>
+<footer><div class="w"><div><p class="mark"><span class="ph" role="text" aria-label="Phazr"><i style="--i:0" aria-hidden="true">P</i><i style="--i:1" aria-hidden="true">h</i><i style="--i:2" aria-hidden="true">a</i><i style="--i:3" aria-hidden="true">z</i><i style="--i:4" aria-hidden="true">r</i></span></p><p>Reimagined by Entax. Phazr is a modified version of <a href="https://github.com/xskysharma/1-wave">1-wave</a> and is free software under the GPL-3.0.</p><p>Phazr is an independent project. It isn't affiliated with or endorsed by Google, YouTube, Spotify or SoundCloud.</p></div>
+<nav aria-label="More"><a href="https://github.com/entaxil/Phazr">Source code</a><a href="https://github.com/entaxil/Phazr/releases">All versions</a><a href="https://github.com/entaxil/Phazr/issues">Report a problem</a><a href="https://github.com/entaxil/Phazr/blob/main/LICENSE">License</a></nav></div></footer>
+
+<aside class="dock hid" id="dock" aria-label="Page player"><button id="play2" aria-label="Pause the loop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg></button><div><b><span class="ph" role="text" aria-label="Phazr"><i style="--i:0" aria-hidden="true">P</i><i style="--i:1" aria-hidden="true">h</i><i style="--i:2" aria-hidden="true">a</i><i style="--i:3" aria-hidden="true">z</i><i style="--i:4" aria-hidden="true">r</i></span> loop</b><span id="mood">Original</span></div><canvas id="bars" width="88" height="52" aria-hidden="true"></canvas></aside>
 
 <script>{
-const $=id=>document.getElementById(id);
-// The queue: what is loaded while the first song plays.
-const steps=[1,3,5,10,15,20,25],hues=[168,264,140,330,350,190,48,300,215,280,120,20];
-$('queue').innerHTML=Array.from({length:26},(_,i)=>{const h=hues[i%12];return `<div class="song${i?'':' now'}"><i style="--c:linear-gradient(135deg,hsl(${h} 58% 52%),hsl(${h+50} 62% 26%));--x:${(i*37)%50-14}%"></i></div>`}).join('');
+const $=id=>document.getElementById(id),still=matchMedia('(prefers-reduced-motion:reduce)').matches,TAU=Math.PI*2;
+/* ---- The loop: written for this page and made live by the browser, so speed and pitch are truly separate. ---- */
+const P=[['Original','As it was made',{s:1,p:1}],['Slowed','Slower and deeper, in a big room',{s:.85,p:.88,r:.5}],['Nightcore','Fast and bright',{s:1.22,p:1.22}],['8D','Circles around your head',{s:1,p:1,r:.2,o:1}],['Concert','A wide stage and a hall',{s:1,p:1,r:.7,b:3}],['Club','Heavy low end',{s:1,p:1,r:.1,b:11}]];
+let ac,g={},on=false,cur=P[0][2],speed=1,energy=2,step=0,next=0,tick,beat=0;const queue=[];
+const chords=[[57,60,64,67],[53,57,60,64],[60,64,67,71],[55,59,62,66]],tune=[76,0,79,0,74,0,0,72,0,76,0,71,0,0,74,0];
+const hz=n=>440*2**((n-69)/12)*cur.p;
+const build=()=>{ac=new (window.AudioContext||window.webkitAudioContext)();const N=t=>ac['create'+t]();
+ g.in=N('Gain');g.bass=N('BiquadFilter');g.bass.type='lowshelf';g.bass.frequency.value=110;g.dry=N('Gain');g.wet=N('Gain');g.wet.gain.value=0;const c=N('Convolver'),len=ac.sampleRate*2.6,b=ac.createBuffer(2,len,ac.sampleRate);
+ for(let k=0;k<2;k++){const d=b.getChannelData(k);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len)**3}c.buffer=b;
+ g.pan=N('StereoPanner');g.an=N('Analyser');g.an.fftSize=1024;g.out=N('Gain');g.out.gain.value=.5;const z=N('DynamicsCompressor');
+ g.in.connect(g.bass);g.bass.connect(g.dry);g.bass.connect(c);c.connect(g.wet);g.dry.connect(g.pan);g.wet.connect(g.pan);g.pan.connect(z);z.connect(g.an);g.an.connect(g.out);g.out.connect(ac.destination);
+ g.noise=ac.createBuffer(1,ac.sampleRate*.3,ac.sampleRate);const d=g.noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1};
+const tone=(f,t,l,v,type,cut)=>{const o=ac.createOscillator(),a=ac.createGain(),q=ac.createBiquadFilter();o.type=type;o.frequency.value=f;q.frequency.value=cut;a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(v,t+.012);a.gain.exponentialRampToValueAtTime(.0008,t+l);o.connect(q);q.connect(a);a.connect(g.in);o.start(t);o.stop(t+l+.05)};
+const hiss=(t,l,v,f)=>{const s=ac.createBufferSource(),a=ac.createGain(),q=ac.createBiquadFilter();s.buffer=g.noise;s.playbackRate.value=cur.p;q.type='highpass';q.frequency.value=f;a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+l);s.connect(q);q.connect(a);a.connect(g.in);s.start(t);s.stop(t+l)};
+const hit=(n,t,d)=>{const k=n%16,c=chords[(n>>4)%4],e=energy;
+ if(k===0)c.forEach((x,i)=>{tone(hz(x)*(1+(i%2?.003:-.003)),t,d*17,.05,'sawtooth',500+e*350)});
+ if(e>0&&(k%8===0||k===6||k===11))tone(hz(c[0]-24),t,d*3,.34,'triangle',900);
+ if(e>1&&k%4===0||e===1&&k===0){const o=ac.createOscillator(),a=ac.createGain();o.frequency.setValueAtTime(150*cur.p,t);o.frequency.exponentialRampToValueAtTime(42*cur.p,t+.13);a.gain.setValueAtTime(.7,t);a.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(a);a.connect(g.in);o.start(t);o.stop(t+.32);queue.push(t)}
+ if(e>1&&k%8===4)hiss(t,.18,.24,1500);
+ if(e>2?k%2===0||e>3:e>1&&k%4===2)hiss(t,.05,.09,7500);
+ const m=tune[k];if(m&&(e>0||k%4===0))tone(hz(m+((n>>4)%4===3&&k>7?-1:0)),t,d*4,.12,e>2?'square':'triangle',2600);
+ if(e>2)tone(hz(c[k%4]+12),t,d*1.6,.045,'sawtooth',2200)};
+const run=()=>{const d=15/(104*speed);while(next<ac.currentTime+.14){hit(step++,next,d);next+=d}};
+const tune_=()=>{if(!ac)return;const t=ac.currentTime;g.wet.gain.setTargetAtTime((cur.r||0)*.9,t,.1);g.dry.gain.setTargetAtTime(1-(cur.r||0)*.4,t,.1);g.bass.gain.setTargetAtTime(cur.b||0,t,.1)};
+const play=v=>{on=v;if(v){if(!ac)build();ac.resume();tune_();next=ac.currentTime+.06;clearInterval(tick);tick=setInterval(run,30);}else{clearInterval(tick);queue.length=0;ac&&ac.suspend()}
+ $('play').classList.toggle('on',v);$('pl').textContent=v?'Pause the loop':'Play the loop';dock();wake()};
+$('play').onclick=$('play2').onclick=()=>play(!on);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&on)play(false)});
+
+
+$('pads').innerHTML=P.map((x,i)=>`<button aria-pressed="${!i}">${x[0]}<span>${x[1]}</span></button>`).join('');
+const pads=[...$('pads').children],show=()=>{$('sv').textContent=speed.toFixed(2)+' x'};
+pads.forEach((b,i)=>b.onclick=()=>{cur=P[i][2];speed=cur.s;$('speed').value=speed;show();pads.forEach((c,k)=>c.setAttribute('aria-pressed',k===i));$('mood').textContent=P[i][0];if(on)tune_();else play(true)});
+$('speed').oninput=e=>{speed=+e.target.value;show()};
+const moods=['Very calm','Calm','Balanced','Lively','Energetic'];
+$('steer').oninput=e=>{energy=+e.target.value;$('ev').textContent=moods[energy];e.target.setAttribute('aria-valuetext',moods[energy])};
+
+/* The silk: a hundred and twenty fine lines that lie side by side in a turning ribbon. */
+const LN=120,PT=260,silk=(id,ox,oy,sc,tilt)=>{const cv=$(id),gl=cv.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:true});if(!gl)return null;
+ const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);return x},pr=gl.createProgram();
+ gl.attachShader(pr,sh(gl.VERTEX_SHADER,`#version 300 es
+in vec2 a;uniform float t,b,asp,k;uniform vec2 o,m;out vec4 c;
+void main(){float u=a.x,v=a.y-.5;
+float tw=u*2.1+t*.34+m.x*.5;
+float mid=sin(u*1.9-t*.42)*.34+sin(u*4.3+t*.27)*.09;
+float wide=(.86+b*.2)*cos(tw)+.05*sin(u*9.-t*1.3+v*6.)*(.35+b*2.);
+float y=mid+v*wide+v*v*.35*sin(tw*1.4);
+vec2 p=vec2(u*1.75+v*.3*sin(tw),y+m.y*.05);float q=k;p=mat2(cos(q),sin(q),-sin(q),cos(q))*p;
+gl_Position=vec4(p.x/max(asp,.9)*1.35+o.x,p.y+o.y,0.,1.);
+float f=.5+.5*sin(u*2.4-t*.22+v*1.6);
+vec3 g=vec3(.96,.79,.5),r=vec3(.93,.43,.47),s=vec3(.36,.72,.8);
+vec3 col=f<.5?mix(s,r,f*2.):mix(r,g,f*2.-1.);
+float edge=smoothstep(1.02,.35,abs(u));float sheen=pow(.5+.5*sin(v*5.+tw*1.6),3.);
+float al=edge*(.17+.78*sheen)*(1.+b*.5);c=vec4(col*al,al);}`));
+ gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`#version 300 es
+precision mediump float;in vec4 c;out vec4 o;void main(){o=c;}`));
+ gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return null;gl.useProgram(pr);
+ const d=new Float32Array(LN*PT*2);for(let l=0,i=0;l<LN;l++)for(let p=0;p<PT;p++){d[i++]=p/(PT-1)*2-1;d[i++]=l/(LN-1)}
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,d,gl.STATIC_DRAW);const a=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+ const U=n=>gl.getUniformLocation(pr,n),t=U('t'),b=U('b'),asp=U('asp'),o=U('o'),m=U('m'),k=U('k');
+ return {size(){const q=Math.min(devicePixelRatio||1,2);cv.width=cv.clientWidth*q;cv.height=cv.clientHeight*q;gl.viewport(0,0,cv.width,cv.height)},
+  draw(T,B,x,y){const nar=cv.clientWidth<821;gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform1f(t,T);gl.uniform1f(b,B);gl.uniform1f(asp,cv.width/cv.height);gl.uniform2f(o,nar?0:ox,nar?(id==='silk'?-.3:oy):oy);gl.uniform2f(m,x,y);gl.uniform1f(k,tilt);for(let l=0;l<LN;l++)gl.drawArrays(gl.LINE_STRIP,l*PT,PT)}}};
+const S1=silk('silk',.2,.2,1,.24),S2=silk('silk2',0,.28,1,-.08);let mx=0,my=0,tx=0,ty=0;
+$('hero').addEventListener('pointermove',e=>{tx=e.clientX/innerWidth*2-1;ty=e.clientY/innerHeight*2-1;if(!still){$('held').style.setProperty('--ry',-13+tx*9+'deg');$('held').style.setProperty('--rx',4-ty*6+'deg')}});
+
+/* The wave of the loop: the same sound drawn as a bundle of fine lines. */
+const wav=new Uint8Array(1024),spec=new Uint8Array(512);
+const scope=t=>{const c=$('scope'),w=c.clientWidth,h=c.clientHeight,q=Math.min(devicePixelRatio||1,2);if(c.width!==(w*q|0)){c.width=w*q;c.height=h*q}const x=c.getContext('2d');x.setTransform(q,0,0,q,0,0);x.clearRect(0,0,w,h);if(on)g.an.getByteTimeDomainData(wav);const gr=x.createLinearGradient(0,0,w,0);gr.addColorStop(0,'#5cb8cc');gr.addColorStop(.5,'#ed6e78');gr.addColorStop(1,'#f5ca80');x.strokeStyle=gr;x.lineWidth=1.2;
+ for(let l=0;l<22;l++){const k=l/21-.5;x.globalAlpha=.16+.7*(1-Math.abs(k)*2);x.beginPath();for(let i=0;i<=120;i++){const f=i/120,e=Math.sin(f*Math.PI)**1.4,a=on?(wav[(i*3+l*9)%1024]-128)/128*2.1:Math.sin(f*7-t*.9+k*2.4)*.34,y=h/2+(a*(.4+Math.abs(k)*1.3)+Math.sin(f*5+t*.7)*k*1.15)*e*h*.46;x[i?'lineTo':'moveTo'](f*w,y)}x.stroke()}x.globalAlpha=1};
+const bars=()=>{const x=$('bars').getContext('2d');x.clearRect(0,0,88,52);g.an.getByteFrequencyData(spec);x.fillStyle='#ecc67f';for(let i=0;i<6;i++){const h=Math.max(5,spec[2+i*i*3]/255*50);x.beginPath();x.roundRect(i*15+2,26-h/2,6,h,3);x.fill()}};
+
+/* The lyric, written for this page. */
+const words=['Press play and let the evening in','Every light on the road keeps time','Slow it down, I want to stay here','Loop the part that feels like mine'];
+$('lines').innerHTML=words.map(l=>`<li>${l.split(' ').map(w=>`<i>${w} </i>`).join('')}</li>`).join('');
+const all=[...$('lines').querySelectorAll('i')];let sung=-1,clock=0;
+const sing=dt=>{clock+=dt*(on?speed:.8);const n=Math.floor(clock/.4)%(all.length+7);if(n!==sung){sung=n;all.forEach((w,i)=>w.classList.toggle('lit',i<=n))}};
+if(still)all.forEach(w=>w.classList.add('lit'));
+
+/* One clock. It only draws what is in sight. */
+const seen=new Set(),dock=()=>$('dock').classList.toggle('hid',!on||seen.has('scope')),io=new IntersectionObserver(es=>{es.forEach(e=>e.isIntersecting?seen.add(e.target.id):seen.delete(e.target.id));dock();wake()});['silk','silk2','scope','lines'].forEach(i=>io.observe($(i)));
+let raf=0,last=0,T=2,ang=0;
+const frame=now=>{raf=0;const dt=Math.min(.05,(now-last)/1000||.016);last=now;T+=dt*(on?.9+speed*.5:.8);beat*=Math.exp(-dt*6);
+ if(on){while(queue.length&&queue[0]<=ac.currentTime){queue.shift();beat=1}ang+=dt*TAU/7;g.pan.pan.value=cur.o?Math.sin(ang)*.95:0;bars()}
+ if(!still){mx+=(tx-mx)*.04;my+=(ty-my)*.04;if(seen.has('silk')&&S1)S1.draw(T,beat*.5,mx,-my);if(seen.has('silk2')&&S2)S2.draw(T+5,beat*.5,0,0);if(seen.has('scope'))scope(T);if(seen.has('lines'))sing(dt)}
+ if(on||!still&&seen.size)wake()};
+const wake=()=>{if(!raf)raf=requestAnimationFrame(frame)};
+
+/* The screens glide sideways while the page scrolls. On phones they are swiped. */
+const views=[['Home','gold','Your lists, what you played last and what you play most, in the order you choose.','Home, with quick tiles and recently played songs','#4a3a1c'],['Player','player','Large artwork, one simple line, colours from the cover.','The player with artwork and controls','#1d4a48'],['Lock screen','lock','A full player on your locked phone. Android asks for permission once.','The full-screen lock screen player','#4a3f1c'],['Up next','queue','Drag songs into another order, or take one out.','The list of songs that play next','#1b4540'],['Foldables','fold','Your music on the left, the player on the right.','A foldable with a playlist on the left and the player on the right','#4a3a1c'],['Your player','material-edit','Choose the cover shape, the progress bar and the buttons.','The page where the player is customised','#24402a'],['Material 3','material-player','A wavy progress bar and big buttons. Wallpaper colours need Android 12.','The Material 3 player','#24402a'],['Library','library','Playlists, albums and artists, with lists made from what you play.','The library with playlists','#4a3a1c'],['Artist','artist','Latest releases, top songs, albums and a station of similar music.','An artist page','#3d2550']];
+$('rail').innerHTML=views.map(v=>{const w=v[1]==='fold';return `<figure${w?' class="wide"':''}><div class="box" style="--g:${v[4]}"><div class="phone"><img src="img/${v[1]}.webp" width="${w?1200:660}" height="${w?1312:1466}" alt="${v[3]}"></div></div><figcaption><b>${v[0]}</b>${v[2]}</figcaption></figure>`}).join('');
+const pin=$('pin'),sec=$('screens'),rail=$('rail');let far=0;
+const move=()=>{if(!far)return;const y=Math.min(far,Math.max(0,-sec.getBoundingClientRect().top));rail.style.transform=`translate3d(${-y}px,0,0)`};
+const size=()=>{const p=innerWidth>=900&&innerHeight>=640&&!still;pin.classList.toggle('on',p);$('scroll').tabIndex=p?-1:0;far=p?Math.max(0,rail.offsetWidth-document.documentElement.clientWidth):0;sec.style.height=p?far+innerHeight+'px':'';if(!p)rail.style.transform='';move();[S1,S2].forEach((s,i)=>{if(s){s.size();s.draw(T+i*5,0,0,0)}});scope(T);small()};
+addEventListener('scroll',move,{passive:true});let was=0;new ResizeObserver(()=>{const k=innerWidth+'x'+(innerWidth<900?0:innerHeight);if(k!==was){was=k;size()}}).observe(document.documentElement);addEventListener('resize',()=>{if(innerWidth>=900)size()});document.fonts.ready.then(size);
+
+/* Six small drawings, each a bundle of fine lines. */
+const draws=[(x,w,h,k,i)=>{for(let j=0;j<=1;j+=.02)x.lineTo(j*w,h/2+Math.sin(j*9-k*2.6)*h*.3*(1-j*.75)*(k+.35))},
+(x,w,h,k,i)=>{for(let j=0;j<=1;j+=.02){const a=j*j*(3-2*j);x.lineTo(j*w,h*(.08+.84*k)*(1-a)+h*(.42+.16*k)*a)}},
+(x,w,h,k,i)=>{for(let j=0;j<=1;j+=.01)x.lineTo(j*w,h/2+(k-.5)*h*.9*Math.exp(-(((j-.3)*6)**2))*1+(k-.5)*h*.62*Math.exp(-(((j-.72)*8)**2))+(k-.5)*h*.1)},
+(x,w,h,k,i)=>{for(let j=0;j<=1;j+=.02)x.lineTo(j*w,h*.5+Math.sin(j*6.3*(.6+k*.9))*h*.42*(k-.5)*2*j)},
+(x,w,h,k,i)=>{x.moveTo(w*(.5+(k-.5)*3.2),h);x.quadraticCurveTo(w*(.5+(k-.5)*.7),h*.45,w*.56,h*.1)},
+(x,w,h,k,i)=>{const s=h*.92*(k*.9+.1),q=s/2*(1-k*.62);x.roundRect(w/2-s/2,h/2-s/2,s,s,q)}];
+const small=()=>document.querySelectorAll('.big canvas').forEach((c,n)=>{const w=c.clientWidth,h=c.clientHeight,q=Math.min(devicePixelRatio||1,2);c.width=w*q;c.height=h*q;const x=c.getContext('2d');x.scale(q,q);const g=x.createLinearGradient(0,0,w,0);g.addColorStop(0,'#5cb8cc');g.addColorStop(.5,'#ed6e78');g.addColorStop(1,'#f5ca80');x.strokeStyle=g;x.lineWidth=1.1;const m=n===5?12:24;for(let i=0;i<m;i++){const k=i/(m-1);x.globalAlpha=.3+.6*Math.sin(k*Math.PI);x.beginPath();draws[n](x,w,h,k,i);x.stroke()}});
+
+/* The search through the list. */
+const groups=[...document.querySelectorAll('.grp')];
+$('find').oninput=e=>{const q=e.target.value.toLowerCase().trim().split(/\s+/);let any=false;groups.forEach(g=>{const own=g.firstChild.textContent.toLowerCase();let n=0;g.querySelectorAll('li').forEach(l=>{const t=own+' '+l.textContent.toLowerCase();l.hidden=!q.every(w=>t.includes(w));n+=!l.hidden});g.hidden=!n;any=any||!!n});$('none').hidden=any};
+
+/* The themes: the phone fades over and the light behind it follows. */
+const themes=[['Phazr Gold','gold','#f2cb6c','#9a6118'],['Material 3','material','#9cd49f','#1d5128'],['Ultraviolet','violet','#a98bff','#4b2fd6'],['Aurora','aurora','#45e0b4','#2b6be0'],['Crimson Noir','crimson','#ff5c74','#7a1238'],['Deep Cobalt','cobalt','#6ba6ff','#1c3fa8'],['Ember','ember','#ff9350','#b0301c'],['Void','void','#e4e6eb','#5e636e'],['Ivory','ivory','#f3e6c4','#b89043'],['Arctic','arctic','#c9e4f7','#4a9fd4'],['Rose Quartz','rose','#f7c4d3','#b02a5c']];
+$('dots').innerHTML=themes.map(t=>`<button aria-pressed="false"><i style="--a:${t[2]};--b:${t[3]}"></i>${t[0]}</button>`).join('');
+$('stack').innerHTML=themes.map((t,i)=>`<img src="img/${t[1]}.webp" loading="lazy" width="660" height="1466" alt="Home in the ${t[0]} theme">`).join('');
+const dots=[...$('dots').children],pics=[...$('stack').children];let lamp=0;
+const wear=i=>{dots.forEach((d,k)=>d.setAttribute('aria-pressed',k===i));pics.forEach((p,k)=>{p.classList.toggle('on',k===i);p.setAttribute('aria-hidden',k!==i)});lamp^=1;$('g'+lamp).style.setProperty('--c',themes[i][3]);$('g'+lamp).classList.add('on');$('g'+(lamp^1)).classList.remove('on')};
+dots.forEach((d,i)=>d.onclick=()=>wear(i));wear(5);
+
+/* The queue. */
+const steps=[1,3,5,10,15,20,25];$('queue').innerHTML=Array.from({length:26},(_,i)=>`<i style="--h:${(58+26*Math.sin(i*.62+.6)+15*Math.sin(i*1.7)).toFixed(0)}%"></i>`).join('');
 const songs=[...$('queue').children];let timers=[];
-const fill=e=>{const n=steps[$('n').value];timers.forEach(clearTimeout);timers=[];
- $('count').textContent=n;$('n').setAttribute('aria-valuetext',n+(n===1?' song':' songs'));
+const fill=e=>{const n=steps[$('n').value];timers.forEach(clearTimeout);timers=[];$('count').textContent=n;$('n').setAttribute('aria-valuetext',n+(n===1?' song':' songs'));
  $('data').textContent=`Up to about ${n*3} to ${n*5} MB of data if you play them all or skip past them. ${n<=3?'A good choice on a small data plan.':n===10?'This is the normal setting.':n>10?'Best on Wi-Fi.':'A light setting for mobile data.'}`;
- songs.forEach((s,i)=>{s.classList.toggle('off',i>n);const f=s.firstChild;if(i>n){f.style.setProperty('--f','0%');return}
-  const wait=!e||matchMedia('(prefers-reduced-motion:reduce)').matches?0:i<=3?i*120:700+(i-3)*160;if(!wait){f.style.setProperty('--f','100%');return}timers.push(setTimeout(()=>f.style.setProperty('--f','100%'),wait))})};
-$('n').addEventListener('input',fill);fill();
-// The tour.
-const views=[['Home','gold','Your lists on top, then what you played last and what you play most. You choose the sections and their order.','Home, with quick tiles and recently played songs'],
-['Player','player','Large artwork, a simple progress line and colours taken from the cover.','The player with artwork and controls'],
-['Your player','material-edit','Pick the shape and size of the cover, the progress bar and the buttons you want to see.','The page where the player is customised'],
-['Your tabs','material-bar','Choose which tabs the navigation bar holds and in what order. Labels are optional.','The page where the navigation bar is arranged'],
-['Up next','queue','See what comes next, drag songs into another order, or take one out.','The list of songs that play next'],
-['Lock screen','lock','A full-screen player on your locked phone, with a like button. Android asks for permission once.','The full-screen lock screen player'],
-['Library','library','Playlists, albums and artists in one place, with lists made from what you play.','The library with playlists'],
-['Liked songs','liked','Every song you like, ready to play, sort, search or download in one go.','Liked songs with a Download all button'],
-['Artist','artist','Latest releases, top songs, albums and a station of similar music.','An artist page'],
-['Foldables','fold','On an open foldable, your music stays on the left and the player on the right.','A foldable with a playlist on the left and the player on the right']];
-$('tabs').innerHTML=views.map((v,i)=>`<button role="tab" id="t${i}" aria-controls="show"><b>${v[0]}</b><span>${v[2]}</span></button>`).join('');
-const tabs=[...$('tabs').children];
-const go=(i,focus)=>{const v=views[i],w=v[1]==='fold';tabs.forEach((t,k)=>{t.setAttribute('aria-selected',k===i);t.tabIndex=k===i?0:-1});
- $('show').setAttribute('aria-labelledby','t'+i);$('say').textContent=v[2];
- $('show').innerHTML=`<div class="phone${w?' wide':''}"><img src="img/${v[1]}.webp" width="${w?1200:660}" height="${w?1312:1466}" alt="${v[3]}"></div>`;
- if(focus){tabs[i].focus({preventScroll:true});$('tabs').scrollTo({left:tabs[i].offsetLeft-$('tabs').offsetLeft-20,behavior:'smooth'})}};
-tabs.forEach((t,i)=>{t.onclick=()=>go(i,true);t.onkeydown=e=>{const d={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();go((i+d+views.length)%views.length,true)}}});go(0);
-// The themes, in the colours the app uses.
-const themes=[['Phazr Gold','gold','#0d0c10','#fff7e3','#f2cb6c','#9a6118'],['Material 3','material','#101510','#dfe4db','#9cd49f','#1d5128'],['Ultraviolet','violet','#0b0814','#f4f0ff','#a98bff','#4b2fd6'],['Aurora','aurora','#06100f','#eafbf6','#45e0b4','#2b6be0'],['Crimson Noir','crimson','#0d0608','#fff0f1','#ff5c74','#7a1238'],['Deep Cobalt','cobalt','#060a14','#edf3ff','#6ba6ff','#1c3fa8'],['Ember','ember','#0f0906','#fff4ec','#ff9350','#b0301c'],['Void','void','#000000','#ffffff','#e4e6eb','#5e636e'],['Ivory','ivory','#f6f1e6','#1e1a12','#8a5f12','#d9b469'],['Arctic','arctic','#ecf2f8','#0f1a26','#1c5fc4','#67c2e8'],['Rose Quartz','rose','#f9eef1','#2a141b','#b02a5c','#efa0b8']];
-$('chips').innerHTML=themes.map(t=>`<button aria-pressed="false"><i style="--a:${t[4]};--b:${t[5]}"></i>${t[0]}</button>`).join('');
-const chips=[...$('chips').children],wear=i=>{const t=themes[i],s=$('themes').style;const mix=['violet','aurora','crimson','cobalt','ember'].includes(t[1])?`color-mix(in srgb,${t[5]} 42%,${t[2]})`:t[1]==='gold'?'#2b200d':t[2];
- s.setProperty('--tg',mix);s.setProperty('--ti',t[3]);s.setProperty('--ta',t[4]);$('themed').src=`img/${t[1]}.webp`;$('themed').alt=`Home in the ${t[0]} theme`;chips.forEach((c,k)=>c.setAttribute('aria-pressed',k===i))};
-chips.forEach((c,i)=>c.onclick=()=>wear(i));wear(2);
-// The newest version, asked from GitHub. Without an answer the page simply says less.
-fetch('https://api.github.com/repos/entaxil/Phazr/releases/latest').then(r=>r.ok?r.json():null).then(r=>{const a=r&&r.assets.find(x=>x.name==='Phazr.apk');if(!a)return;
- $('ver').textContent=`Version ${r.tag_name.replace(/^v/,'')}, ${Math.round(a.size/1048576)} MB. `;const d=(a.digest||'').replace('sha256:','');if(!d)return;
+ songs.forEach((s,i)=>{if(i>n)return s.classList.remove('in');const w=!e||still?0:i*45;w?timers.push(setTimeout(()=>s.classList.add('in'),w)):s.classList.add('in')})};
+$('n').oninput=fill;fill();
+
+/* The newest version, asked from GitHub. Without an answer the page simply says less. */
+fetch('https://api.github.com/repos/entaxil/Phazr/releases/latest').then(r=>r.ok?r.json():null).then(r=>{const a=r&&r.assets.find(x=>x.name==='Phazr.apk');if(!a)return;const v=`Version ${r.tag_name.replace(/^v/i,'')}, ${Math.round(a.size/1048576)} MB`;
+ $('ver').textContent=v+'. ';$('ver2').textContent=v;const d=(a.digest||'').replace('sha256:','');if(!d)return;
  const b=document.createElement('button');b.id='copy';b.textContent='Copy';b.onclick=()=>navigator.clipboard.writeText(d).then(()=>b.textContent='Copied',()=>b.textContent='Select it to copy');
  $('sum').append('SHA-256 of the file: '+d,b);$('sum').hidden=false}).catch(()=>{});
 }</script>
