@@ -29,6 +29,20 @@ import kotlin.math.*
     val x = if (calm) remember { mutableFloatStateOf(0f) } else rememberInfiniteTransition(label = "gold").animateFloat(0f, 1f, infiniteRepeatable(tween(7000, easing = LinearEasing)), label = "gold")
     Text(text, modifier, style = LocalTextStyle.current.merge(style).copy(brush = Brush.linearGradient(leaf + leaf.first(), Offset(x.value * 900f, 0f), Offset(x.value * 900f + 900f, 160f), TileMode.Repeated)), textAlign = align) }
 
+/** The colours of the app's name: soft on dark ground, deeper on light, so that it can be read on both. */
+internal val Rainbow = listOf(Color(0xFF6FD3E8), Color(0xFF8AA9FF), Color(0xFFC58CFF), Color(0xFFFF8FBE), Color(0xFFFFB27A), Color(0xFFFFE08A))
+internal val DeepRainbow = listOf(Color(0xFF0B7285), Color(0xFF3B5BDB), Color(0xFF7B3FC9), Color(0xFFC2337A), Color(0xFFBF4A1F), Color(0xFF8A6100))
+/** The rainbow over a word of [size]. It is measured by the letters, as a line can be far wider than what stands in it. */
+@Composable internal fun rainbow(size: androidx.compose.ui.unit.TextUnit, letters: Float = 5f, shift: Float = 0f): Brush { val w = with(androidx.compose.ui.platform.LocalDensity.current) { size.toPx() } * 0.56f * letters
+    return Brush.linearGradient(if (paint.dark) Rainbow else DeepRainbow, Offset(shift * w, 0f), Offset(shift * w + w, w * 0.12f), TileMode.Mirror) }
+/** The name of the app. Every few seconds a wave runs through it: the colours flow on and each letter rises in its turn.
+ *  In between it rests, so that a page that lies open draws nothing. Where it [flows] the rests are short. */
+@Composable fun Wordmark(style: TextStyle, modifier: Modifier = Modifier, flows: Boolean = false) { val still = LocalStill.current || LocalForm.current == Form.Tv; val name = "Phazr"
+    val wave = remember { Animatable(0f) }; LaunchedEffect(still) { if (still) wave.snapTo(0f) else { kotlinx.coroutines.delay(350); while (true) { wave.animateTo(1f, tween(2600, easing = LinearEasing)); wave.snapTo(0f); kotlinx.coroutines.delay(if (flows) 700 else 5000) } } }
+    val font = style.fontFamily ?: LocalAppFont.current; val look = LocalTextStyle.current.merge(style); val lift = with(androidx.compose.ui.platform.LocalDensity.current) { style.fontSize.toPx() } * 0.16f
+    // The colours mirror, so that twice their width brings them back to where they began.
+    Row(modifier.clearAndSetSemantics { contentDescription = name; heading() }) { name.forEachIndexed { i, c -> Text(c.toString(), Modifier.graphicsLayer { val on = (wave.value * 1.9f - i * 0.16f).coerceIn(0f, 1f); translationY = -lift * kotlin.math.sin(on * Math.PI.toFloat()) }, fontFamily = font, style = look.copy(brush = rainbow(style.fontSize, name.length.toFloat(), wave.value * 2f - i / name.length.toFloat())), maxLines = 1, softWrap = false) } } }
+
 private fun paintOf(t: CustomTheme) = paintOf(t, Color(t.accent), Color(t.second), Color(t.accent))
 
 /** A small screen in the colours of a theme. */

@@ -198,7 +198,7 @@ internal fun homeParts(s: Settings) = homeAll(s).filter { it !in s.homeHidden }
 /** The name, and the two ways out of here. Nothing else stands above the music. */
 @Composable private fun HomeTop() { val app = LocalApp.current
     Row(Modifier.fillMaxWidth().padding(start = side(), end = (side() - 6.dp).coerceAtLeast(0.dp), top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Logo(34.dp); Spacer(Modifier.width(11.dp)); T("Phazr", Type.title.copy(fontSize = 25.sp, lineHeight = 30.sp), Modifier.weight(1f).semantics { heading() })
+        Logo(34.dp); Spacer(Modifier.width(11.dp)); Wordmark(Type.title.copy(fontSize = 25.sp, lineHeight = 30.sp), Modifier.weight(1f).semantics { heading() })
         if (LocalForm.current == Form.Phone) { RoundB(Icons.Rounded.Insights, "My music in numbers", 44.dp, 22.dp, paint.soft) { app.nav.go(Page.Rotation) }; RoundB(Icons.Rounded.Settings, "Settings", 44.dp, 22.dp, paint.soft) { app.nav.part = ""; app.nav.go(Page.SettingsPage) } } } }
 
 @Composable

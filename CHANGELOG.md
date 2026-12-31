@@ -2,6 +2,11 @@
 
 What is new in each version of Phazr, the newest first. The app reads this file: when it offers an update, it shows everything from the version you have up to the new one.
 
+## 1.10.1 (2026-12-30)
+
+### New
+- The Phazr name shines in soft rainbow colours across the app, and a wave runs through its letters every few seconds
+
 ## 1.10.0 (2026-12-30)
 
 ### New

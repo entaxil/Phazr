@@ -305,7 +305,7 @@ fun SettingsView() { val app = LocalApp.current; val d by app.library.data.colle
                 Logo(if (both) 44.dp else 58.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    T("Phazr", Type.head)
+                    Wordmark(Type.head)
                     T("Version ${app.platform.version}", Type.small, color = p.soft)
                 }
                 Ic(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 24.dp, p.soft)

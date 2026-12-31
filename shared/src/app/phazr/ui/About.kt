@@ -37,7 +37,7 @@ fun AboutView() { val app = LocalApp.current; val p = paint; val haze = remember
             Rows(Modifier.fillMaxSize(), contentPadding = pads(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 item { PageTop("About") }
                 item { Column(wide.rises(0).glass(RoundedCornerShape(34.dp)).focusable().padding(horizontal = 24.dp, vertical = if (low) 20.dp else 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    mark(if (low) 88.dp else 124.dp); Spacer(Modifier.height(20.dp)); T("Phazr", Type.hero.copy(fontSize = 42.sp, lineHeight = 48.sp)); Spacer(Modifier.height(8.dp)); T("Version ${app.platform.version}", Type.small, color = p.soft) } }
+                    mark(if (low) 88.dp else 124.dp); Spacer(Modifier.height(20.dp)); Wordmark(Type.hero.copy(fontSize = 42.sp, lineHeight = 48.sp), flows = true); Spacer(Modifier.height(8.dp)); T("Version ${app.platform.version}", Type.small, color = p.soft) } }
                 item { Column(wide.rises(1).glass(RoundedCornerShape(34.dp)).focusable().padding(horizontal = 24.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     val line = if (p.dark) Color(0xFFD79A35) else Color(0xFF93651A); Box(Modifier.width(72.dp).height(1.5.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, line, Color.Transparent)))); Spacer(Modifier.height(18.dp))
                     GoldText("Reimagined by", Type.item.copy(fontWeight = FontWeight.Medium), align = TextAlign.Center); Spacer(Modifier.height(4.dp))
